@@ -19,11 +19,13 @@ export class Renderer {
     this.holderView = [];
     this.particles = []; // { x, y, vx, vy, color, born }
     this.lastFrame = 0;
+    this.running = false; // is the frame loop on? (see start/stop)
+    this.loopId = 0;
     // Called when a matched triple pops (main.js plays the sound). The renderer stays silent.
     this.onMatchPop = null;
   }
 
-  // game = null clears the canvas (menus).
+  // game = null clears the canvas (menus) and stops the frame loop until a game is set again.
   setGame(game, palette) {
     this.game = game;
     this.palette = palette;
@@ -31,6 +33,12 @@ export class Renderer {
     this.holderView = [];
     this.particles = [];
     this.computeLayout();
+    if (game) {
+      this.start();
+    } else {
+      this.stop();
+      this.draw(performance.now()); // one frame: just the background
+    }
   }
 
   // Match the backing store to real screen pixels (sharp on high-DPI), keep drawing in CSS pixels.
@@ -42,15 +50,30 @@ export class Renderer {
     this.canvas.height = Math.round(this.viewHeight * ratio);
     this.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     this.computeLayout();
+    if (!this.running) this.draw(performance.now()); // resizing clears the canvas: repaint once
   }
 
-  // Draw every frame, like Update() in Unity. requestAnimationFrame calls loop once per screen refresh.
+  // Draw every frame while a game is on screen, like Update() in Unity.
+  // requestAnimationFrame calls loop once per screen refresh. Safe to call twice.
   start() {
+    if (this.running) return;
+    this.running = true;
+    this.lastFrame = 0; // no huge first deltaTime after a pause
+    // Each loop gets a number. stop() then start() in the same frame would otherwise leave the old
+    // loop's already-requested frame alive next to the new loop: two loops drawing every frame.
+    const loopId = ++this.loopId;
     const loop = (now) => {
+      if (loopId !== this.loopId) return; // stopped or replaced: let this loop end
       this.draw(now);
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
+  }
+
+  // Menus have nothing moving, so stop drawing (saves battery on phones).
+  stop() {
+    this.running = false;
+    this.loopId++;
   }
 
   shake(carId) {
@@ -177,7 +200,7 @@ export class Renderer {
       if (t >= 1) {
         entry.flight = null;
         entry.flightPos = null;
-        entry.x = this.slotX(index);
+        entry.x = this.parkedX(index);
       }
     });
     this.startReadyClears(now);
@@ -191,7 +214,7 @@ export class Renderer {
     const blend = 1 - Math.exp(-HOLDER.SLIDE_RATE * dt);
     this.holderView.forEach((entry, index) => {
       if (entry.flight) return;
-      entry.x += (this.slotX(index) - entry.x) * blend;
+      entry.x += (this.parkedX(index) - entry.x) * blend;
     });
   }
 
@@ -252,8 +275,22 @@ export class Renderer {
     ctx.globalAlpha = 1;
   }
 
+  // Left edge of holder slot `index` (the empty slot backgrounds).
   slotX(index) {
     return this.layout.holderX + index * (this.layout.slot + LAYOUT.SLOT_GAP);
+  }
+
+  /**
+   * Left edge where the car at holderView[index] parks. Usually its slot. For a moment the view can
+   * hold more cars than slots (a match still waiting to pop while new cars arrive); then the cars are
+   * squeezed closer together so the row never runs past the last slot, and spread out again after.
+   */
+  parkedX(index) {
+    const slots = this.game.holderSize;
+    const cars = this.holderView.length;
+    if (cars <= slots) return this.slotX(index);
+    const lastSlotX = this.slotX(slots - 1);
+    return this.layout.holderX + index * ((lastSlotX - this.layout.holderX) / (cars - 1));
   }
 
   /**
@@ -282,7 +319,7 @@ export class Renderer {
       points.push({ x: sideX, y: gate.y }, { x: sideX, y: road.top });
     }
 
-    const slotCenterX = this.slotX(slotIndex) + slot / 2;
+    const slotCenterX = this.parkedX(slotIndex) + slot / 2;
     points.push({ x: slotCenterX, y: road.top }, { x: slotCenterX, y: holderY + slot / 2 });
     return points;
   }
@@ -301,7 +338,7 @@ export class Renderer {
     ctx.fillRect(road.left - half, road.bottom - half, road.right - road.left + LAYOUT.ROAD_WIDTH, LAYOUT.ROAD_WIDTH);
 
     ctx.strokeStyle = COLORS.ROAD_LINE;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = CONFIG.ROAD_LINE_WIDTH;
     ctx.setLineDash(CONFIG.ROAD_DASH);
     ctx.beginPath();
     ctx.moveTo(0, road.top);

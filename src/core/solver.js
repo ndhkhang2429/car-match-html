@@ -5,7 +5,6 @@ import { Board } from './board.js';
 import { Game } from './game.js';
 
 const MATCH = CONFIG.MATCH_COUNT;
-const DEFAULT_MAX_STATES = 2_000_000; // search budget, so a huge level cannot hang the tool
 
 /**
  * Depth-first search for a winning order of taps.
@@ -18,7 +17,7 @@ const DEFAULT_MAX_STATES = 2_000_000; // search budget, so a huge level cannot h
  * @returns {{ solvable: boolean|null, solution: {carId, col, row}[]|null, states: number }}
  *   solvable = null when the search budget ran out before an answer.
  */
-export function solve(level, { capacity = level.holderSize, maxStates = DEFAULT_MAX_STATES } = {}) {
+export function solve(level, { capacity = level.holderSize, maxStates = CONFIG.SOLVER_MAX_STATES } = {}) {
   const cars = level.cars;
   const board = new Board(level);
   const colors = [...new Set(cars.map((car) => car.color))];

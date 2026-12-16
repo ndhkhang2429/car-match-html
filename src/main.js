@@ -182,6 +182,5 @@ for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'])
   document.addEventListener(type, unlockAudio);
 }
 canvas.addEventListener('pointerdown', onPointerDown);
-renderer.resize();
-renderer.start();
+renderer.resize(); // the frame loop starts when a level starts (renderer.setGame)
 boot();

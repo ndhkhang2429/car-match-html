@@ -52,6 +52,11 @@ Difficulty is measured by `npm run check` (1000 simulated games per player type,
 "Greedy" completes a triple whenever it can, otherwise taps a random movable car.
 "Min holder" is the smallest holder size that still allows a win with perfect play.
 
+Why "min holder" and not "minimum steps": every tap moves exactly one car out of the lot, so every
+win takes exactly as many taps as there are cars - the step count says nothing about difficulty.
+What makes a level hard is how full the holder must get, so the solver searches for the smallest
+holder that still wins (and `npm run check -- --solution` prints one winning tap order).
+
 ## Development history and AI use
 
 This project was built with Claude Code. `docs/AI_LOG.md` lists every task in order:

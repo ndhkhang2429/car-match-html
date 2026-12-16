@@ -1,5 +1,6 @@
 // DOM screens over the canvas: main menu, level select, HUD, win/lose panels, level errors.
 // The UI never touches game rules: main.js tells it what to show, and it reports button clicks.
+import { CONFIG } from '../config.js';
 
 const LOSE_REASONS = {
   holderFull: 'The parking row is full and no three cars match.',
@@ -15,6 +16,9 @@ export class UI {
   constructor(root, actions, muted) {
     this.actions = actions;
     this.muted = muted;
+    // One source of truth: the canvas layout keeps LAYOUT.HUD_HEIGHT free, and the CSS bar uses
+    // the same number through the CSS variable --hud-height.
+    root.style.setProperty('--hud-height', `${CONFIG.LAYOUT.HUD_HEIGHT}px`);
     this.muteButtons = []; // every mute button made so far (HUD + menus), kept in sync
 
     // Left: level name with the car counts under it. Right: icon buttons (labels hide on narrow screens).
@@ -151,6 +155,12 @@ function iconButton(icon, label, onClick) {
 function button(label, onClick, className) {
   const node = element('button', className, label);
   node.type = 'button';
-  node.addEventListener('click', onClick);
+  node.addEventListener('click', (event) => {
+    // A mouse or finger click (detail = click count > 0) drops the focus, so a later Space/Enter
+    // does not press this button again (e.g. restart by accident). Keyboard presses (detail = 0)
+    // keep the focus, so keyboard players can still move between buttons with Tab.
+    if (event.detail > 0) node.blur();
+    onClick();
+  });
   return node;
 }

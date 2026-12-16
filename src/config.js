@@ -13,7 +13,7 @@ export const CONFIG = {
   // Layout, in CSS pixels. Top to bottom: holder, main road, lot (with a ring road around it).
   LAYOUT: {
     PADDING: 16, // empty space at the screen edges
-    HUD_HEIGHT: 52, // space kept free at the top for the HUD bar (DOM, see styles.css)
+    HUD_HEIGHT: 52, // HUD bar height; ui.js passes it to styles.css as --hud-height
     SECTION_GAP: 12, // space between the holder and the main road
     MAX_SLOT_SIZE: 56, // holder slot size on wide screens
     SLOT_GAP: 6,
@@ -43,6 +43,10 @@ export const CONFIG = {
     TILE_INSET: 0.04, // gap between floor tiles
   },
   ROAD_DASH: [10, 8], // dashed center line: dash length, gap length
+  ROAD_LINE_WIDTH: 2,
+
+  // Solver search budget (states), so a huge level cannot hang npm run check.
+  SOLVER_MAX_STATES: 2_000_000,
 
   // A tapped car drives: lot -> gate -> ring road -> main road -> holder slot.
   // Ease-out: the car starts at twice this speed and slows down into its slot.

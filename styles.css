@@ -48,13 +48,13 @@ body {
   touch-action: manipulation;
 }
 
-/* Height matches CONFIG.LAYOUT.HUD_HEIGHT (52px). */
+/* --hud-height is set by ui.js from CONFIG.LAYOUT.HUD_HEIGHT, so the two cannot drift apart. */
 .hud {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  height: 52px;
+  height: var(--hud-height);
   box-sizing: border-box;
   display: flex;
   align-items: center;
