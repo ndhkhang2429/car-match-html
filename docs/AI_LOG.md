@@ -12,3 +12,4 @@
 | UI screens | Claude Code | Added src/ui/ui.js (menu, level select with locks, HUD, win/lose/error panels) and src/ui/progress.js (won levels in localStorage); main.js flow loads levels from index.json, shows bad level data as an error panel, rebuilds a new Game on restart, waits for animations before the result panel | |
 | Solver + levels 1-5 | Claude Code | Wrote src/core/solver.js (DFS with failed-state memo keyed by parked cars, minimumPeak, seeded random/greedy win rates), Board.movableCarIds flood fill, tools/check-levels.mjs table + exit code, 8 solver tests; designed level shapes by hand and searched color layouts to hit greedy win 100/87/61/36/14% | |
 | Git history | Claude Code | Split the uncommitted work into 6 commits by feature (each one passes npm test) and pushed to GitHub | |
+| README | Claude Code | Wrote README.md: how to run/test/check, project structure, level difficulty table, AI use and an honest note about the batched first commits | |

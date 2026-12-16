@@ -1,1 +1,67 @@
 # car-match-html
+
+A remake of the core loop of "Car Match - Traffic Puzzle", built with simple colored shapes
+for the VNG Launchpad Apprentice "Builder" take-home test.
+
+Tap a car. If it has a free route to an exit gate, it drives out of the lot into the holder.
+Three cars of one color in the holder clear. Empty the lot and the holder to win; you lose
+when the holder fills up with no match, or when no car can move.
+
+Plain HTML, CSS and JavaScript (ES modules + Canvas 2D). No frameworks, no build step,
+no runtime dependencies.
+
+## Run
+
+Requires Node.js (only for the dev server, tests and tools).
+
+```
+npm start        # http://localhost:8080/
+npm test         # unit tests for the game logic (node:test)
+npm run check    # validate + solve every level, print a difficulty table
+npm run check -- --solution   # also print one winning tap order per level
+```
+
+The game is static files with relative paths, so it also runs on GitHub Pages.
+
+## Project structure
+
+```
+src/core/     pure game logic, no DOM (runs in Node): level parsing, board BFS, rules, solver
+src/render/   canvas drawing and animations (reads the game state, never changes rules)
+src/ui/       DOM screens: menu, level select, HUD, win/lose panels; progress in localStorage
+src/main.js   boot: loads levels/index.json and wires everything
+levels/       level data (JSON) - add a level by adding a file and listing it in index.json
+tools/        dev server and level checker
+tests/        unit tests for src/core
+```
+
+Level format: see `levels/level-01.json` and the "Architecture" section of `CLAUDE.md`.
+
+## Levels
+
+Difficulty is measured by `npm run check` (1000 simulated games per player type, fixed seed):
+
+| # | Name         | Cars | Colors | Hidden | Min holder | Random win | Greedy win |
+|---|--------------|------|--------|--------|------------|------------|------------|
+| 1 | First Drive  | 9    | 3      | 0      | 6          | 100%       | 100%       |
+| 2 | Side Streets | 12   | 4      | 1      | 4          | 45%        | 87%        |
+| 3 | Two Ways Out | 15   | 5      | 1      | 5          | 8%         | 61%        |
+| 4 | Busy Lot     | 21   | 6      | 3      | 4          | 1%         | 36%        |
+| 5 | Gridlock     | 24   | 7      | 5      | 5          | 0%         | 14%        |
+
+"Greedy" completes a triple whenever it can, otherwise taps a random movable car.
+"Min holder" is the smallest holder size that still allows a win with perfect play.
+
+## Development history and AI use
+
+This project was built with Claude Code. `docs/AI_LOG.md` lists every task in order:
+what the AI did and what I fixed. `CLAUDE.md` holds the rules the AI worked under.
+
+The first part of the work (project skeleton through levels 1-5) was committed in one batch
+on 16/12/2026, split into six commits by feature, because I forgot to commit after each task.
+From then on there is one commit per task. See `docs/AI_LOG.md` for the step-by-step history.
+
+## Credits
+
+No third-party code, art, audio or text. All shapes are drawn on a canvas and all levels
+were designed for this project.
