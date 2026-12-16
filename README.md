@@ -1,5 +1,7 @@
 # car-match-html
 
+**Play it: https://ndhkhang2429.github.io/car-match-html/** (portrait, phone or desktop)
+
 A remake of the core loop of "Car Match - Traffic Puzzle", built with simple colored shapes
 for the VNG Launchpad Apprentice "Builder" take-home test.
 

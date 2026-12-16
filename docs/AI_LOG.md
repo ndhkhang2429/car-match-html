@@ -24,3 +24,4 @@
 | Fix: level load race | Claude Code | main.js counts screen changes; a level that finishes loading after the player pressed Menu or picked another level is dropped (reproduced on the old code with a slowed fetch) | |
 | Fix: mute button leak | Claude Code | UI.muteButtons is pruned every time a mute button is made, so closed menus' buttons are released (old: 51 kept after 50 menu visits, new: 2) | |
 | Cleanup #9-#13 | Claude Code | Last hard-coded numbers moved to config.js (HUD height reaches CSS as --hud-height); README explains min holder vs minimum steps; holder squeezes cars instead of overflowing; render loop stops on menus (one loop guaranteed by a loop id); mouse/touch clicks drop button focus so Space cannot re-press Restart | |
+| GitHub Pages check | Claude Code | Verified the live site: all 17 files 200 with correct MIME types, level 1 played to the win panel, no console errors; added the play link to README | |
