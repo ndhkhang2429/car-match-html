@@ -2,7 +2,7 @@
 import { CONFIG } from '../config.js';
 import { WALL } from '../core/board.js';
 
-const { LAYOUT, COLORS, CAR, SHAKE, DRIVE, HOLDER } = CONFIG;
+const { LAYOUT, COLORS, CAR, SHAKE, DRIVE, HOLDER, PARTICLES } = CONFIG;
 
 export class Renderer {
   constructor(canvas) {
@@ -17,7 +17,10 @@ export class Renderer {
     // What the holder SHOWS. It lags behind game.holder while cars drive and matches clear.
     // Entry: { car, x, flight, flightPos, clearsOnArrival, clearStart }
     this.holderView = [];
+    this.particles = []; // { x, y, vx, vy, color, born }
     this.lastFrame = 0;
+    // Called when a matched triple pops (main.js plays the sound). The renderer stays silent.
+    this.onMatchPop = null;
   }
 
   // game = null clears the canvas (menus).
@@ -26,6 +29,7 @@ export class Renderer {
     this.palette = palette;
     this.shakes.clear();
     this.holderView = [];
+    this.particles = [];
     this.computeLayout();
   }
 
@@ -66,9 +70,9 @@ export class Renderer {
     });
   }
 
-  // True while any car is driving or a match is still clearing.
+  // True while any car is driving, a match is still popping or particles are flying.
   isBusy() {
-    return this.holderView.some(
+    return this.particles.length > 0 || this.holderView.some(
       (entry) => entry.flight || entry.clearsOnArrival || entry.clearStart !== null,
     );
   }
@@ -148,10 +152,12 @@ export class Renderer {
     if (!this.game || !this.layout) return;
 
     this.updateHolderView(now, dt);
+    this.updateParticles(now, dt);
     this.drawRoads();
     this.drawLot(now);
-    this.drawHolder();
+    this.drawHolder(now);
     this.drawDrivingCars();
+    this.drawParticles(now);
   }
 
   // ---------- Holder animation ----------
@@ -162,10 +168,13 @@ export class Renderer {
     this.holderView.forEach((entry, index) => {
       if (!entry.flight) return;
       const points = this.drivePoints(entry.flight.cells, index);
-      const distance = ((now - entry.flight.start) / 1000) * DRIVE.SPEED * cell;
-      const { x, y, progress } = pointAlong(points, distance);
-      entry.flightPos = { x, y, size: cell + (slot - cell) * progress };
-      if (progress >= 1) {
+      const length = polylineLength(points);
+      // Fix the drive time on the first frame; the slot may shift a little later, that is fine.
+      entry.flight.duration ??= length / (DRIVE.SPEED * cell);
+      const t = Math.min(1, (now - entry.flight.start) / 1000 / entry.flight.duration);
+      const { x, y } = pointAlong(points, length * easeOutQuad(t));
+      entry.flightPos = { x, y, size: cell + (slot - cell) * t };
+      if (t >= 1) {
         entry.flight = null;
         entry.flightPos = null;
         entry.x = this.slotX(index);
@@ -173,9 +182,9 @@ export class Renderer {
     });
     this.startReadyClears(now);
 
-    // Matched cars finish shrinking, then leave the view; the rest slide left.
+    // Matched cars finish popping, then leave the view; the rest slide left.
     this.holderView = this.holderView.filter(
-      (entry) => entry.clearStart === null || now - entry.clearStart < HOLDER.CLEAR_MS,
+      (entry) => entry.clearStart === null || now - entry.clearStart < HOLDER.POP_MS,
     );
 
     // Slide every parked car toward its slot (smooth, frame-rate independent).
@@ -193,9 +202,54 @@ export class Renderer {
       if (!entry.clearsOnArrival) continue;
       const group = this.holderView.filter((other) => entry.clearsOnArrival.includes(other.car.id));
       if (group.some((other) => other.flight)) continue;
-      for (const other of group) other.clearStart = now;
+      for (const other of group) {
+        other.clearStart = now;
+        this.burst(other, now);
+      }
       entry.clearsOnArrival = null;
+      if (this.onMatchPop) this.onMatchPop(entry.car.color);
     }
+  }
+
+  // ---------- Particles ----------
+
+  // Colored squares fly out of a matched car in every direction, then fall.
+  burst(entry, now) {
+    const { slot, holderY } = this.layout;
+    const color = this.palette[entry.car.color].fill;
+    for (let i = 0; i < PARTICLES.PER_CAR; i++) {
+      const angle = Math.random() * 2 * Math.PI;
+      const speed = PARTICLES.SPEED_MIN + Math.random() * (PARTICLES.SPEED_MAX - PARTICLES.SPEED_MIN);
+      this.particles.push({
+        x: entry.x + slot / 2,
+        y: holderY + slot / 2,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        color,
+        born: now,
+      });
+    }
+  }
+
+  // Simple physics step, like a Rigidbody2D with gravity: velocity -> position.
+  updateParticles(now, dt) {
+    this.particles = this.particles.filter((p) => now - p.born < PARTICLES.LIFE_MS);
+    for (const p of this.particles) {
+      p.vy += PARTICLES.GRAVITY * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
+  }
+
+  drawParticles(now) {
+    const ctx = this.ctx;
+    const half = PARTICLES.SIZE / 2;
+    for (const p of this.particles) {
+      ctx.globalAlpha = 1 - (now - p.born) / PARTICLES.LIFE_MS; // fade out
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x - half, p.y - half, PARTICLES.SIZE, PARTICLES.SIZE);
+    }
+    ctx.globalAlpha = 1;
   }
 
   slotX(index) {
@@ -301,15 +355,14 @@ export class Renderer {
     }
   }
 
-  drawHolder() {
+  drawHolder(now) {
     const { slot, holderY } = this.layout;
     for (let i = 0; i < this.game.holderSize; i++) {
       this.fillRoundRect(this.slotX(i), holderY, slot, slot, slot * CAR.CORNER_RADIUS, COLORS.SLOT);
     }
-    const now = performance.now();
     for (const entry of this.holderView) {
       if (entry.flight) continue; // drawn by drawDrivingCars()
-      const scale = entry.clearStart === null ? 1 : Math.max(0, 1 - (now - entry.clearStart) / HOLDER.CLEAR_MS);
+      const scale = entry.clearStart === null ? 1 : popScale((now - entry.clearStart) / HOLDER.POP_MS);
       const size = slot * scale;
       this.drawCar(entry.car, entry.x + (slot - size) / 2, holderY + (slot - size) / 2, size);
     }
@@ -368,8 +421,7 @@ export class Renderer {
  * Like moving a transform along waypoints with Vector3.MoveTowards.
  */
 export function pointAlong(points, distance) {
-  let total = 0;
-  for (let i = 1; i < points.length; i++) total += segmentLength(points[i - 1], points[i]);
+  const total = polylineLength(points);
   if (total === 0 || distance >= total) {
     const last = points[points.length - 1];
     return { x: last.x, y: last.y, progress: 1 };
@@ -392,4 +444,22 @@ export function pointAlong(points, distance) {
 
 function segmentLength(a, b) {
   return Math.hypot(b.x - a.x, b.y - a.y);
+}
+
+export function polylineLength(points) {
+  let total = 0;
+  for (let i = 1; i < points.length; i++) total += segmentLength(points[i - 1], points[i]);
+  return total;
+}
+
+// Fast start, gentle stop (t from 0 to 1). Same curve as DOTween's Ease.OutQuad.
+export function easeOutQuad(t) {
+  return 1 - (1 - t) * (1 - t);
+}
+
+// Size during a pop (p from 0 to 1): grow to POP_SCALE, then shrink to nothing.
+function popScale(p) {
+  if (p >= 1) return 0;
+  if (p < HOLDER.POP_PEAK) return 1 + (HOLDER.POP_SCALE - 1) * (p / HOLDER.POP_PEAK);
+  return HOLDER.POP_SCALE * (1 - (p - HOLDER.POP_PEAK) / (1 - HOLDER.POP_PEAK));
 }

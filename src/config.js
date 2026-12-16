@@ -45,13 +45,58 @@ export const CONFIG = {
   ROAD_DASH: [10, 8], // dashed center line: dash length, gap length
 
   // A tapped car drives: lot -> gate -> ring road -> main road -> holder slot.
+  // Ease-out: the car starts at twice this speed and slows down into its slot.
   DRIVE: {
-    SPEED: 14, // cells per second
+    SPEED: 12, // average speed, cells per second
   },
 
   HOLDER: {
     SLIDE_RATE: 14, // how fast cars slide to a new slot (higher = snappier)
-    CLEAR_MS: 250, // matched cars shrink away in this time
+    POP_MS: 300, // matched cars grow a little, then shrink away, in this time
+    POP_SCALE: 1.25, // biggest size during the pop
+    POP_PEAK: 0.3, // fraction of POP_MS spent growing
+  },
+
+  // Small burst of colored squares from every matched car.
+  PARTICLES: {
+    PER_CAR: 10,
+    SPEED_MIN: 80, // CSS pixels per second
+    SPEED_MAX: 220,
+    GRAVITY: 500, // CSS pixels per second squared
+    LIFE_MS: 550,
+    SIZE: 6,
+  },
+
+  AUDIO: {
+    MASTER_VOLUME: 0.25,
+    ATTACK: 0.01, // seconds to fade a note in (avoids clicks)
+    MUTE_STORAGE_KEY: 'car-match-muted',
+    // Each sound is a list of notes: freq (Hz), optional slide `to` (Hz), start `at` and `length`
+    // (seconds), oscillator `type`, relative `volume`.
+    SOUNDS: {
+      tap: [{ freq: 520, to: 780, length: 0.08, type: 'triangle' }],
+      blocked: [{ freq: 150, to: 110, length: 0.16, type: 'square', volume: 0.5 }],
+      match: [
+        { freq: 660, length: 0.1, type: 'triangle' },
+        { freq: 880, at: 0.07, length: 0.12, type: 'triangle' },
+        { freq: 1320, at: 0.14, length: 0.2, type: 'triangle' },
+      ],
+      win: [
+        { freq: 523, length: 0.2, type: 'triangle' },
+        { freq: 659, at: 0.12, length: 0.2, type: 'triangle' },
+        { freq: 784, at: 0.24, length: 0.2, type: 'triangle' },
+        { freq: 1047, at: 0.36, length: 0.45, type: 'triangle' },
+      ],
+      lose: [
+        { freq: 392, to: 330, length: 0.25, type: 'sawtooth', volume: 0.45 },
+        { freq: 330, to: 196, at: 0.25, length: 0.5, type: 'sawtooth', volume: 0.45 },
+      ],
+    },
+  },
+
+  VIBRATE: {
+    MATCH_MS: 30,
+    LOSE_PATTERN: [80, 60, 120], // vibrate, pause, vibrate (ms)
   },
 
   UI: {

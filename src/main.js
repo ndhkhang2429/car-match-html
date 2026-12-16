@@ -5,6 +5,7 @@ import { Game } from './core/game.js';
 import { Renderer } from './render/renderer.js';
 import { UI } from './ui/ui.js';
 import { isUnlocked, saveWonLevel } from './ui/progress.js';
+import { sfx, isMuted, setMuted, unlockAudio } from './audio/sfx.js';
 
 const canvas = document.getElementById('game');
 const renderer = new Renderer(canvas);
@@ -14,7 +15,14 @@ const ui = new UI(document.getElementById('ui'), {
   restart: restartLevel,
   menu: showMenu,
   next: () => startLevel(current.index + 1),
-});
+  toggleMute,
+}, isMuted());
+
+// The renderer tells us when a triple pops on screen; sound and buzz happen at that moment.
+renderer.onMatchPop = () => {
+  sfx.match();
+  vibrate(CONFIG.VIBRATE.MATCH_MS);
+};
 
 let levelIndex = null; // contents of levels/index.json: { palette, levels }
 let current = null; // level being played: { index, file, level }
@@ -92,8 +100,12 @@ function onPointerDown(event) {
 
   // The game state is already updated; the renderer only plays the animation.
   const result = game.tap(cell.col, cell.row);
-  if (result.type === 'blocked') renderer.shake(result.carId);
+  if (result.type === 'blocked') {
+    renderer.shake(result.carId);
+    sfx.blocked();
+  }
   if (result.type !== 'moved') return;
+  sfx.tap();
   renderer.onCarMoved(result);
   updateHud();
   if (result.state !== 'playing') showResultWhenIdle(game);
@@ -117,10 +129,24 @@ function showResultWhenIdle(finishedGame) {
 function showResult() {
   if (game.state === 'won') {
     saveWonLevel(current.file);
+    sfx.win();
     ui.showWin(current.index + 1 < levelIndex.levels.length);
   } else {
+    sfx.lose();
+    vibrate(CONFIG.VIBRATE.LOSE_PATTERN);
     ui.showLose(game.loseReason);
   }
+}
+
+function toggleMute() {
+  setMuted(!isMuted());
+  ui.setMuted(isMuted());
+  unlockAudio();
+}
+
+// Phone buzz where supported (not on iPhone Safari or desktops). Mute silences it too.
+function vibrate(pattern) {
+  if (!isMuted() && navigator.vibrate) navigator.vibrate(pattern);
 }
 
 async function boot() {
@@ -138,6 +164,7 @@ async function boot() {
 }
 
 window.addEventListener('resize', () => renderer.resize());
+document.addEventListener('pointerdown', unlockAudio); // any first tap or click starts audio
 canvas.addEventListener('pointerdown', onPointerDown);
 renderer.resize();
 renderer.start();

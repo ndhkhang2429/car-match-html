@@ -9,17 +9,22 @@ const LOSE_REASONS = {
 export class UI {
   /**
    * @param root     element that holds every screen (#ui)
-   * @param actions  { play, openLevel(index), restart, menu, next } - called on button clicks
+   * @param actions  { play, openLevel(index), restart, menu, next, toggleMute } - called on button clicks
+   * @param muted    sound state to show on the mute buttons at start
    */
-  constructor(root, actions) {
+  constructor(root, actions, muted) {
     this.actions = actions;
+    this.muted = muted;
+    this.muteButtons = []; // every mute button made so far (HUD + menus), kept in sync
 
     this.hudName = element('span', 'hud-name');
     this.hudCars = element('span', 'hud-cars');
+    this.hudMute = this.muteButton(); // stays in the HUD even while the HUD is hidden
     this.hud = element('div', 'hud');
     this.hud.append(
       this.hudName,
       this.hudCars,
+      this.hudMute,
       button('Restart', () => actions.restart()),
       button('Menu', () => actions.menu()),
     );
@@ -35,7 +40,22 @@ export class UI {
     this.showPanel(
       element('h1', 'title', 'Car Match'),
       button('Play', () => this.actions.play(), 'primary'),
+      this.muteButton(),
     );
+  }
+
+  setMuted(muted) {
+    this.muted = muted;
+    // Drop buttons from menus that were closed; keep the HUD one.
+    this.muteButtons = this.muteButtons.filter((node) => node.isConnected || node === this.hudMute);
+    for (const node of this.muteButtons) updateMuteButton(node, muted);
+  }
+
+  muteButton() {
+    const node = button('', () => this.actions.toggleMute(), 'mute');
+    updateMuteButton(node, this.muted);
+    this.muteButtons.push(node);
+    return node;
   }
 
   /** @param isUnlocked  (index) => boolean */
@@ -107,6 +127,12 @@ function element(tag, className, text) {
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
+}
+
+function updateMuteButton(node, muted) {
+  node.textContent = muted ? '🔇' : '🔊';
+  node.setAttribute('aria-label', muted ? 'Sound off' : 'Sound on');
+  node.title = muted ? 'Turn sound on' : 'Turn sound off';
 }
 
 function button(label, onClick, className) {

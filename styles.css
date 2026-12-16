@@ -119,6 +119,10 @@ button.primary {
   padding: 8px 12px;
 }
 
+button.mute {
+  min-width: 40px;
+}
+
 .level-grid {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
