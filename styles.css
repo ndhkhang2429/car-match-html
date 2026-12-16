@@ -165,3 +165,34 @@ button:disabled {
   -webkit-user-select: text; /* error messages can still be copied */
   user-select: text;
 }
+
+/* ---------- Portrait-only ----------
+   A web page cannot lock the screen orientation (iPhone Safari has no API for it), so on a phone
+   held sideways we cover the game with a hint instead. All three conditions must hold, so a wide
+   desktop window (mouse = fine pointer) or a tablet in landscape (taller than 500px) still plays. */
+
+#rotate-hint {
+  display: none;
+}
+
+@media (orientation: landscape) and (pointer: coarse) and (max-height: 500px) {
+  #rotate-hint {
+    position: fixed;
+    inset: 0;
+    z-index: 10; /* above the HUD and panels */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: #222;
+    text-align: center;
+    font-size: 20px;
+    font-weight: bold;
+  }
+
+  .rotate-icon {
+    display: block;
+    margin-bottom: 12px;
+    font-size: 48px;
+  }
+}

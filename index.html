@@ -9,6 +9,10 @@
 <body>
   <canvas id="game"></canvas>
   <div id="ui"></div>
+  <!-- Shown by styles.css only on a phone held sideways: the game is portrait-only. -->
+  <div id="rotate-hint" role="alert">
+    <p><span class="rotate-icon" aria-hidden="true">📱↻</span>Rotate your phone upright to play.</p>
+  </div>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>
