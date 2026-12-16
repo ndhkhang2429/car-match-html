@@ -112,6 +112,16 @@ export const CONFIG = {
     STORAGE_KEY: 'car-match-hearts', // localStorage key
   },
 
+  // Gold: earned once per level (first win only), spent when a level is lost.
+  GOLD: {
+    START: 50, // a new player can try both offers on the first loss
+    WIN_REWARD: 20, // first win of each level; replays earn nothing
+    EXTRA_SLOTS: 3, // holder slots added by the "keep playing" offer (once per attempt)
+    EXTRA_SLOTS_PRICE: 30,
+    KEEP_HEART_PRICE: 20, // pay instead of losing the heart
+    STORAGE_KEY: 'car-match-gold', // localStorage key
+  },
+
   UI: {
     END_PANEL_DELAY_MS: 350, // pause after the last animation before the win/lose panel
     PROGRESS_STORAGE_KEY: 'car-match-progress', // localStorage key for won levels

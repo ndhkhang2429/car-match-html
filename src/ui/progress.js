@@ -28,6 +28,10 @@ export function saveWonLevel(file) {
   }
 }
 
+export function hasWon(file) {
+  return wonLevels.includes(file);
+}
+
 // Level 1 is always open; any other level opens once the one before it is won.
 export function isUnlocked(levelFiles, index) {
   return index === 0 || wonLevels.includes(levelFiles[index - 1]);
@@ -54,5 +58,30 @@ export function saveHearts(state) {
     localStorage.setItem(HEARTS_KEY, JSON.stringify(state));
   } catch {
     // Storage blocked: hearts last until the page is closed.
+  }
+}
+
+// Gold: a whole number >= 0. A new player (or unreadable data) starts with CONFIG.GOLD.START.
+let savedGold = readGold();
+
+function readGold() {
+  try {
+    const value = JSON.parse(localStorage.getItem(CONFIG.GOLD.STORAGE_KEY));
+    return Number.isInteger(value) && value >= 0 ? value : CONFIG.GOLD.START;
+  } catch {
+    return CONFIG.GOLD.START;
+  }
+}
+
+export function loadGold() {
+  return savedGold;
+}
+
+export function saveGold(amount) {
+  savedGold = amount;
+  try {
+    localStorage.setItem(CONFIG.GOLD.STORAGE_KEY, JSON.stringify(amount));
+  } catch {
+    // Storage blocked: gold lasts until the page is closed.
   }
 }

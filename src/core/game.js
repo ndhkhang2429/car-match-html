@@ -15,6 +15,7 @@ export class Game {
     this.holder = []; // cars in the holder, left to right
     this.state = 'playing'; // 'playing' | 'won' | 'lost'
     this.loseReason = null; // null | 'holderFull' | 'noMoves'
+    this.extraSlotsUsed = false; // addHolderSlots() works once per game
     this.revealHiddenCars(); // hidden cars that can already leave are shown from the start
   }
 
@@ -91,6 +92,23 @@ export class Game {
   lose(reason) {
     this.state = 'lost';
     this.loseReason = reason;
+  }
+
+  // Rule 10: a game lost because the holder is full can continue once with `count` more slots.
+  canAddHolderSlots() {
+    return this.state === 'lost' && this.loseReason === 'holderFull' && !this.extraSlotsUsed;
+  }
+
+  // Grows the holder and resumes the game. Returns false (and changes nothing) when not allowed.
+  // The state is checked again: if no car can move even now, the game is lost with 'noMoves'.
+  addHolderSlots(count) {
+    if (!this.canAddHolderSlots()) return false;
+    this.extraSlotsUsed = true;
+    this.holderSize += count;
+    this.state = 'playing';
+    this.loseReason = null;
+    this.updateState();
+    return true;
   }
 
   lotCars() {

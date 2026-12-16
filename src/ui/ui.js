@@ -18,7 +18,8 @@ export class UI {
     this.actions = actions;
     this.muted = muted;
     this.heartsText = ''; // e.g. "♥ 4/5 · next in 12:34", set by setHearts()
-    this.heartBadges = []; // every hearts line on screen, kept in sync like the mute buttons
+    this.goldText = ''; // e.g. "● 50", set by setGold()
+    this.wallets = []; // every wallet line on screen (hearts + gold), kept in sync like the mute buttons
     // One source of truth: the canvas layout keeps LAYOUT.HUD_HEIGHT free, and the CSS bar uses
     // the same number through the CSS variable --hud-height.
     root.style.setProperty('--hud-height', `${CONFIG.LAYOUT.HUD_HEIGHT}px`);
@@ -48,7 +49,7 @@ export class UI {
     this.hud.hidden = true;
     this.showPanel(
       element('h1', 'title', 'Car Match'),
-      this.heartsBadge(),
+      this.walletBadge(),
       button('Play', () => this.actions.play(), 'primary'),
       this.muteButton(),
     );
@@ -57,14 +58,56 @@ export class UI {
   /** @param info  { hearts, max, msLeft }  msLeft = ms until the next heart, null when full */
   setHearts({ hearts, max, msLeft }) {
     this.heartsText = `♥ ${hearts}/${max}` + (msLeft === null ? '' : ` · next in ${formatTime(msLeft)}`);
-    for (const node of this.heartBadges) node.textContent = this.heartsText;
+    for (const wallet of this.wallets) wallet.hearts.textContent = this.heartsText;
   }
 
-  heartsBadge() {
-    const node = element('p', 'hearts', this.heartsText);
-    this.heartBadges = this.heartBadges.filter((other) => other.isConnected);
-    this.heartBadges.push(node);
+  setGold(gold) {
+    this.goldText = `● ${gold}`;
+    for (const wallet of this.wallets) wallet.gold.textContent = this.goldText;
+  }
+
+  // One line "♥ 4/5 · next in 12:34   ● 50" for menus and panels.
+  walletBadge() {
+    const hearts = element('span', 'hearts', this.heartsText);
+    const gold = element('span', 'gold', this.goldText);
+    const node = element('p', 'wallet');
+    node.append(hearts, gold);
+    this.wallets = this.wallets.filter((other) => other.node.isConnected);
+    this.wallets.push({ node, hearts, gold });
     return node;
+  }
+
+  // Lost because the holder is full: pay for more slots and keep playing?
+  showOfferSlots(gold, onBuy, onSkip) {
+    const { EXTRA_SLOTS, EXTRA_SLOTS_PRICE } = CONFIG.GOLD;
+    this.showOffer({
+      title: 'Out of space!',
+      text: `Add ${EXTRA_SLOTS} more slots to the row and keep playing. Offered once per try.`,
+      buyLabel: `Add ${EXTRA_SLOTS} slots`, price: EXTRA_SLOTS_PRICE, gold, onBuy,
+      skipLabel: 'No thanks', onSkip,
+    });
+  }
+
+  // The level is lost: pay so the loss does not cost a heart?
+  showOfferKeepHeart(gold, onBuy, onSkip) {
+    this.showOffer({
+      title: 'Keep your heart?',
+      text: 'This try is over. Pay gold and you will not lose a heart for it.',
+      buyLabel: 'Keep my heart', price: CONFIG.GOLD.KEEP_HEART_PRICE, gold, onBuy,
+      skipLabel: 'No, lose 1 ♥', onSkip,
+    });
+  }
+
+  // Shared layout of both offers. Not enough gold: the buy button stays visible but disabled.
+  showOffer({ title, text, buyLabel, price, gold, onBuy, skipLabel, onSkip }) {
+    const buy = button(`${buyLabel} (${price} ●)`, onBuy, 'primary');
+    const children = [element('h2', null, title), element('p', null, text), this.walletBadge(), buy];
+    if (gold < price) {
+      buy.disabled = true;
+      children.push(element('p', 'note', `You need ${price - gold} more gold.`));
+    }
+    children.push(button(skipLabel, onSkip));
+    this.showPanel(...children);
   }
 
   // Tried to start a level with no heart left.
@@ -72,7 +115,7 @@ export class UI {
     this.hud.hidden = true;
     this.showPanel(
       element('h2', null, 'Out of hearts'),
-      this.heartsBadge(),
+      this.walletBadge(),
       element('p', null, `One heart comes back every ${CONFIG.HEARTS.REGEN_MS / 60000} minutes.`),
       button('Refill hearts (for testing)', () => this.actions.refillHearts()),
       button('Menu', () => this.actions.menu()),
@@ -117,7 +160,7 @@ export class UI {
     }
     this.showPanel(
       element('h2', null, 'Choose a level'),
-      this.heartsBadge(),
+      this.walletBadge(),
       grid,
       button('Back', () => this.actions.menu()),
     );
@@ -135,21 +178,26 @@ export class UI {
     this.hudStats.textContent = `In lot: ${inLot} · Row: ${inHolder}/${holderSize}`;
   }
 
-  showWin(hasNext) {
+  /** @param reward  gold earned now (0 when the level was already cleared before) */
+  showWin(hasNext, reward) {
     this.showPanel(
       element('h2', null, 'Level cleared!'),
-      this.heartsBadge(),
+      element('p', reward > 0 ? 'reward' : 'note',
+        reward > 0 ? `+${reward} ● for your first clear` : 'Already cleared before: no gold this time.'),
+      this.walletBadge(),
       hasNext ? button('Next', () => this.actions.next(), 'primary') : element('p', null, 'You beat every level.'),
       button('Replay', () => this.actions.restart()),
       button('Menu', () => this.actions.menu()),
     );
   }
 
-  showLose(reason) {
+  /** @param heartKept  true when the player paid gold so this loss costs no heart */
+  showLose(reason, heartKept) {
     this.showPanel(
       element('h2', null, 'Stuck!'),
       element('p', null, LOSE_REASONS[reason] ?? 'No moves left.'),
-      this.heartsBadge(),
+      element('p', 'note', heartKept ? 'Your heart is safe.' : 'This try cost 1 heart.'),
+      this.walletBadge(),
       button('Retry', () => this.actions.restart(), 'primary'),
       button('Menu', () => this.actions.menu()),
     );

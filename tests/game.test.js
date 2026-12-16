@@ -103,3 +103,48 @@ test('playing does not change the parsed level (restart reuses it)', () => {
   assert.equal(restarted.board.carAt(0, 0), 0);
   assert.equal(restarted.holder.length, 0);
 });
+
+test('extra holder slots: a full holder can continue and still win', () => {
+  const game = makeGame(['ABCABCABC'], { holderSize: 3 });
+  for (const col of [0, 1, 2]) game.tap(col, 0);
+  assert.equal(game.loseReason, 'holderFull');
+
+  assert.equal(game.addHolderSlots(3), true);
+  assert.equal(game.holderSize, 6);
+  assert.equal(game.state, 'playing');
+  assert.equal(game.loseReason, null);
+
+  for (const col of [3, 6, 4, 7, 5]) assert.equal(game.tap(col, 0).state, 'playing');
+  assert.equal(game.tap(8, 0).state, 'won');
+});
+
+test('extra holder slots: only once per game', () => {
+  const game = makeGame(['ABCABCABC'], { holderSize: 3 });
+  for (const col of [0, 1, 2]) game.tap(col, 0);
+  assert.equal(game.addHolderSlots(3), true);
+  for (const col of [3, 4, 5]) game.tap(col, 0); // ABC ABC: 6 cars, no triple -> full again
+  assert.equal(game.loseReason, 'holderFull');
+  assert.equal(game.canAddHolderSlots(), false);
+  assert.equal(game.addHolderSlots(3), false);
+  assert.equal(game.holderSize, 6);
+});
+
+test('extra holder slots: refused while playing or when stuck (noMoves)', () => {
+  const playing = makeGame(['ABCABCABC'], { holderSize: 3 });
+  assert.equal(playing.addHolderSlots(3), false);
+
+  const stuck = makeGame(['A###', '#AA#', '#BBB']);
+  stuck.tap(0, 0);
+  assert.equal(stuck.loseReason, 'noMoves');
+  assert.equal(stuck.addHolderSlots(3), false);
+});
+
+test('extra holder slots: still no car can move -> lost with noMoves', () => {
+  // Row 0 fills the 3-slot holder; the cars behind the wall can never leave.
+  const game = makeGame(['ABC', '###', 'ABC', 'ABC'], { holderSize: 3 });
+  for (const col of [0, 1, 2]) game.tap(col, 0);
+  assert.equal(game.loseReason, 'holderFull');
+  assert.equal(game.addHolderSlots(3), true);
+  assert.equal(game.state, 'lost');
+  assert.equal(game.loseReason, 'noMoves');
+});

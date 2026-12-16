@@ -4,7 +4,9 @@ import { parseLevel } from './core/level.js';
 import { Game } from './core/game.js';
 import { Renderer } from './render/renderer.js';
 import { UI } from './ui/ui.js';
-import { isUnlocked, saveWonLevel, loadHearts, saveHearts } from './ui/progress.js';
+import {
+  isUnlocked, hasWon, saveWonLevel, loadHearts, saveHearts, loadGold, saveGold,
+} from './ui/progress.js';
 import { fullHearts, updateHearts, msUntilNextHeart, spendHeart, refundHeart } from './core/hearts.js';
 import { sfx, isMuted, setMuted, unlockAudio } from './audio/sfx.js';
 
@@ -30,6 +32,7 @@ let levelIndex = null; // contents of levels/index.json: { palette, levels }
 let current = null; // level being played: { index, file, level }
 let game = null; // the running Game, or null on menus
 const parsedLevels = new Map(); // file -> parsed level (read-only, shared by every restart)
+let lastReward = 0; // gold earned by the last win, shown on the win panel
 // Goes up by one on every screen change. A level load remembers the number it started with;
 // if the number changed while the file was downloading, the player has moved on: drop the result.
 let screenChange = 0;
@@ -160,7 +163,10 @@ function onPointerDown(event) {
   updateHud();
   // Give the heart back the moment the rules say "won", before any animation: closing the tab
   // during the final animation must not cost the heart.
-  if (result.state === 'won') giveHeartBack();
+  if (result.state === 'won') {
+    giveHeartBack();
+    lastReward = rewardWin();
+  }
   if (result.state !== 'playing') showResultWhenIdle(game);
 }
 
@@ -181,14 +187,68 @@ function showResultWhenIdle(finishedGame) {
 
 function showResult() {
   if (game.state === 'won') {
-    saveWonLevel(current.file);
     sfx.win();
-    ui.showWin(current.index + 1 < levelIndex.levels.length);
+    ui.showWin(current.index + 1 < levelIndex.levels.length, lastReward);
   } else {
     sfx.lose();
     vibrate(CONFIG.VIBRATE.LOSE_PATTERN);
-    ui.showLose(game.loseReason);
+    offerAfterLoss(game);
   }
+}
+
+// ---------- Gold (rule 10) ----------
+
+// First win of a level: +WIN_REWARD gold. Replays of a cleared level earn nothing.
+// Runs the moment the rules say "won", like the heart refund. Returns the gold earned.
+function rewardWin() {
+  const reward = hasWon(current.file) ? 0 : CONFIG.GOLD.WIN_REWARD;
+  saveWonLevel(current.file);
+  if (reward > 0) setGold(loadGold() + reward);
+  return reward;
+}
+
+function setGold(amount) {
+  saveGold(amount);
+  ui.setGold(amount);
+}
+
+// Returns false (and spends nothing) when the player cannot afford it.
+function spendGold(price) {
+  if (loadGold() < price) return false;
+  setGold(loadGold() - price);
+  return true;
+}
+
+// A lost level: first "more slots?" (only for a full holder, once per try), then "keep your heart?".
+function offerAfterLoss(lostGame) {
+  if (lostGame.canAddHolderSlots()) {
+    ui.showOfferSlots(loadGold(), () => buyExtraSlots(lostGame), () => offerKeepHeart(lostGame));
+  } else {
+    offerKeepHeart(lostGame);
+  }
+}
+
+function buyExtraSlots(lostGame) {
+  if (game !== lostGame || !spendGold(CONFIG.GOLD.EXTRA_SLOTS_PRICE)) return;
+  game.addHolderSlots(CONFIG.GOLD.EXTRA_SLOTS);
+  renderer.computeLayout(); // the holder now has more slots: parked cars slide to their new place
+  ui.showHud(current.level.name);
+  updateHud();
+  // Still no car can move? Then it is lost again (noMoves), and only "keep your heart" is offered.
+  if (game.state !== 'playing') showResultWhenIdle(game);
+}
+
+function offerKeepHeart(lostGame) {
+  if (game !== lostGame) return;
+  ui.showOfferKeepHeart(
+    loadGold(),
+    () => {
+      if (!spendGold(CONFIG.GOLD.KEEP_HEART_PRICE)) return;
+      giveHeartBack(); // the heart taken at the start of this try comes back
+      ui.showLose(lostGame.loseReason, true);
+    },
+    () => ui.showLose(lostGame.loseReason, false),
+  );
 }
 
 function toggleMute() {
@@ -261,5 +321,6 @@ for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'])
 canvas.addEventListener('pointerdown', onPointerDown);
 renderer.resize(); // the frame loop starts when a level starts (renderer.setGame)
 refreshHearts();
+ui.setGold(loadGold());
 setInterval(refreshHearts, 1000); // one timer for the whole visit (hearts refill and countdown)
 boot();

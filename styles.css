@@ -233,10 +233,31 @@ button:disabled {
   }
 }
 
-/* Hearts line in menus and result panels ("♥ 4/5 · next in 12:34"). */
-.hearts {
+/* Wallet line in menus and panels: "♥ 4/5 · next in 12:34   ● 50". */
+.wallet {
   margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
   font-weight: bold;
-  color: #ff6f7d;
   font-variant-numeric: tabular-nums; /* the countdown does not wobble */
+}
+
+.hearts {
+  color: #ff6f7d;
+}
+
+.gold {
+  color: #f1c40f;
+}
+
+.panel .reward {
+  color: #f1c40f;
+  font-weight: bold;
+}
+
+.panel .note {
+  font-size: 14px;
+  opacity: 0.8;
 }

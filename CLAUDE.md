@@ -31,6 +31,10 @@
    a level (Restart, Menu, closing the tab) after the first move - costs 1 heart. Leaving before the
    first move is free. One heart comes back every 30 minutes, also while the game is closed.
    With 0 hearts no level can start; the out-of-hearts panel has a "Refill" button for testing.
+10. Gold: a new player starts with 50. The first win of each level gives +20; replays give nothing.
+    When a level is lost because the holder is full, the player is offered once per try:
+    +3 holder slots for 30 gold, and the game continues. Then (or right away for a "no car can
+    move" loss, or if the offer was declined) the player is offered: pay 20 gold to keep the heart.
 
 ## Tech constraints
 - Plain HTML + CSS + JavaScript ES modules + Canvas 2D. No frameworks, no bundler, no build step,

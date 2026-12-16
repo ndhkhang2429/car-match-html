@@ -13,6 +13,10 @@ Hearts: you have up to 5. Losing a level (or leaving it after the first move) co
 winning costs nothing. One heart comes back every 30 minutes. **Reviewers:** if you run out,
 the "Out of hearts" panel has a *Refill hearts (for testing)* button, so you are never locked out.
 
+Gold: you start with 50, and the first win of each level gives 20 more. When you lose because the
+row is full, you can pay 30 gold once per try for 3 extra slots and keep playing; after a loss you
+can also pay 20 gold so it does not cost a heart.
+
 Plain HTML, CSS and JavaScript (ES modules + Canvas 2D). No frameworks, no build step,
 no runtime dependencies.
 
