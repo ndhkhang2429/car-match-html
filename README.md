@@ -69,12 +69,13 @@ holder that still wins (and `npm run check -- --solution` prints one winning tap
 
 ## Development history and AI use
 
-This project was built with Claude Code. `docs/AI_LOG.md` lists every task in order:
-what the AI did and what I fixed. `CLAUDE.md` holds the rules the AI worked under.
+This project was built with Claude Code. `docs/AI_LOG.md` sums up each stage of the work in one
+line: what the AI did and what I fixed. `CLAUDE.md` holds the rules the AI worked under.
 
 The first part of the work (project skeleton through levels 1-5) was committed in one batch
 on 16/12/2026, split into six commits by feature, because I forgot to commit after each task.
-From then on there is one commit per task. See `docs/AI_LOG.md` for the step-by-step history.
+From then on there is one commit per task. The git history of `docs/AI_LOG.md` keeps the
+earlier task-by-task version of the log.
 
 ## Credits
 
