@@ -27,6 +27,10 @@
 6. LOSE: the holder is full with no match, or no car can move. (Optional per level: time runs out.)
 7. Hidden cars (lowercase letter in level data) show a "?" until they have a free route.
 8. Every color count in a level must be a multiple of 3 (validated on load).
+9. Hearts: at most 5. Starting a level takes 1 heart and a win gives it back, so a loss - or leaving
+   a level (Restart, Menu, closing the tab) after the first move - costs 1 heart. Leaving before the
+   first move is free. One heart comes back every 30 minutes, also while the game is closed.
+   With 0 hearts no level can start; the out-of-hearts panel has a "Refill" button for testing.
 
 ## Tech constraints
 - Plain HTML + CSS + JavaScript ES modules + Canvas 2D. No frameworks, no bundler, no build step,
@@ -44,6 +48,7 @@ src/
     board.js     grid + BFS path finding
     game.js      rules, holder, win/lose, returns events from tap()
     solver.js    solvability check, minimum peak holder, difficulty metrics
+    hearts.js    hearts (lives): spend, refund, refill over time - pure functions taking `now`
   render/        canvas drawing + tweens (reads core state, never changes rules)
   ui/            DOM screens: menu, level select, HUD, win/lose panels
   audio/         WebAudio synthesized sound effects (no audio files needed)

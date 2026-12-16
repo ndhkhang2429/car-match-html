@@ -10,12 +10,15 @@ const LOSE_REASONS = {
 export class UI {
   /**
    * @param root     element that holds every screen (#ui)
-   * @param actions  { play, openLevel(index), restart, menu, next, toggleMute } - called on button clicks
+   * @param actions  { play, openLevel(index), restart, menu, next, toggleMute, refillHearts }
+   *                 - called on button clicks
    * @param muted    sound state to show on the mute buttons at start
    */
   constructor(root, actions, muted) {
     this.actions = actions;
     this.muted = muted;
+    this.heartsText = ''; // e.g. "♥ 4/5 · next in 12:34", set by setHearts()
+    this.heartBadges = []; // every hearts line on screen, kept in sync like the mute buttons
     // One source of truth: the canvas layout keeps LAYOUT.HUD_HEIGHT free, and the CSS bar uses
     // the same number through the CSS variable --hud-height.
     root.style.setProperty('--hud-height', `${CONFIG.LAYOUT.HUD_HEIGHT}px`);
@@ -45,8 +48,44 @@ export class UI {
     this.hud.hidden = true;
     this.showPanel(
       element('h1', 'title', 'Car Match'),
+      this.heartsBadge(),
       button('Play', () => this.actions.play(), 'primary'),
       this.muteButton(),
+    );
+  }
+
+  /** @param info  { hearts, max, msLeft }  msLeft = ms until the next heart, null when full */
+  setHearts({ hearts, max, msLeft }) {
+    this.heartsText = `♥ ${hearts}/${max}` + (msLeft === null ? '' : ` · next in ${formatTime(msLeft)}`);
+    for (const node of this.heartBadges) node.textContent = this.heartsText;
+  }
+
+  heartsBadge() {
+    const node = element('p', 'hearts', this.heartsText);
+    this.heartBadges = this.heartBadges.filter((other) => other.isConnected);
+    this.heartBadges.push(node);
+    return node;
+  }
+
+  // Tried to start a level with no heart left.
+  showNoHearts() {
+    this.hud.hidden = true;
+    this.showPanel(
+      element('h2', null, 'Out of hearts'),
+      this.heartsBadge(),
+      element('p', null, `One heart comes back every ${CONFIG.HEARTS.REGEN_MS / 60000} minutes.`),
+      button('Refill hearts (for testing)', () => this.actions.refillHearts()),
+      button('Menu', () => this.actions.menu()),
+    );
+  }
+
+  // Restart or Menu in the middle of a level: leaving counts as a loss.
+  showConfirmLeave(onLeave) {
+    this.showPanel(
+      element('h2', null, 'Leave this level?'),
+      element('p', null, 'You will lose 1 heart, the same as losing.'),
+      button('Keep playing', () => this.hidePanel(), 'primary'),
+      button('Leave (−1 ♥)', onLeave),
     );
   }
 
@@ -76,7 +115,12 @@ export class UI {
       levelButton.setAttribute('aria-label', `Level ${i + 1}${open ? '' : ' (locked)'}`);
       grid.append(levelButton);
     }
-    this.showPanel(element('h2', null, 'Choose a level'), grid, button('Back', () => this.actions.menu()));
+    this.showPanel(
+      element('h2', null, 'Choose a level'),
+      this.heartsBadge(),
+      grid,
+      button('Back', () => this.actions.menu()),
+    );
   }
 
   // Playing: HUD on, no panel.
@@ -94,6 +138,7 @@ export class UI {
   showWin(hasNext) {
     this.showPanel(
       element('h2', null, 'Level cleared!'),
+      this.heartsBadge(),
       hasNext ? button('Next', () => this.actions.next(), 'primary') : element('p', null, 'You beat every level.'),
       button('Replay', () => this.actions.restart()),
       button('Menu', () => this.actions.menu()),
@@ -104,6 +149,7 @@ export class UI {
     this.showPanel(
       element('h2', null, 'Stuck!'),
       element('p', null, LOSE_REASONS[reason] ?? 'No moves left.'),
+      this.heartsBadge(),
       button('Retry', () => this.actions.restart(), 'primary'),
       button('Menu', () => this.actions.menu()),
     );
@@ -135,6 +181,14 @@ function element(tag, className, text) {
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
+}
+
+// 754000 ms -> "12:34"
+function formatTime(ms) {
+  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
 
 function updateMuteButton(node, muted) {

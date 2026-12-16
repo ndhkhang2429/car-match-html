@@ -1,8 +1,10 @@
-// Which levels the player has won, saved in localStorage (like PlayerPrefs in Unity).
-// Stored by level file name, so reordering levels/index.json keeps progress per level.
+// Player data saved in localStorage (like PlayerPrefs in Unity): won levels and hearts.
+// Won levels are stored by file name, so reordering levels/index.json keeps progress per level.
 import { CONFIG } from '../config.js';
+import { sanitizeHearts } from '../core/hearts.js';
 
 const KEY = CONFIG.UI.PROGRESS_STORAGE_KEY;
+const HEARTS_KEY = CONFIG.HEARTS.STORAGE_KEY;
 
 // Kept in memory too, so progress still works for this visit if storage is blocked (private mode).
 let wonLevels = readWonLevels();
@@ -29,4 +31,28 @@ export function saveWonLevel(file) {
 // Level 1 is always open; any other level opens once the one before it is won.
 export function isUnlocked(levelFiles, index) {
   return index === 0 || wonLevels.includes(levelFiles[index - 1]);
+}
+
+// Hearts state { hearts, regenStart } (see src/core/hearts.js). Same memory fallback as above.
+let savedHearts = readHearts();
+
+function readHearts() {
+  try {
+    return sanitizeHearts(JSON.parse(localStorage.getItem(HEARTS_KEY)));
+  } catch {
+    return sanitizeHearts(null);
+  }
+}
+
+export function loadHearts() {
+  return savedHearts;
+}
+
+export function saveHearts(state) {
+  savedHearts = state;
+  try {
+    localStorage.setItem(HEARTS_KEY, JSON.stringify(state));
+  } catch {
+    // Storage blocked: hearts last until the page is closed.
+  }
 }

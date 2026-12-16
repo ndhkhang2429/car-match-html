@@ -4,7 +4,8 @@ import { parseLevel } from './core/level.js';
 import { Game } from './core/game.js';
 import { Renderer } from './render/renderer.js';
 import { UI } from './ui/ui.js';
-import { isUnlocked, saveWonLevel } from './ui/progress.js';
+import { isUnlocked, saveWonLevel, loadHearts, saveHearts } from './ui/progress.js';
+import { fullHearts, updateHearts, msUntilNextHeart, spendHeart, refundHeart } from './core/hearts.js';
 import { sfx, isMuted, setMuted, unlockAudio } from './audio/sfx.js';
 
 const canvas = document.getElementById('game');
@@ -12,10 +13,11 @@ const renderer = new Renderer(canvas);
 const ui = new UI(document.getElementById('ui'), {
   play: showLevelSelect,
   openLevel: startLevel,
-  restart: restartLevel,
-  menu: showMenu,
+  restart: requestRestart,
+  menu: requestMenu,
   next: () => startLevel(current.index + 1),
   toggleMute,
+  refillHearts,
 }, isMuted());
 
 // The renderer tells us when a triple pops on screen; sound and buzz happen at that moment.
@@ -87,15 +89,52 @@ async function startLevel(index) {
   }
   if (ticket !== screenChange) return; // player pressed Menu or picked another level meanwhile
   current = { index, file, level };
-  restartLevel();
+  startAttempt();
 }
 
-// Always a brand-new Game built from the parsed level data: nothing from the old game survives.
-function restartLevel() {
+// One attempt costs one heart, taken now and given back on a win. Always a brand-new Game built
+// from the parsed level data: nothing from the old game survives.
+function startAttempt() {
   screenChange++; // e.g. Replay pressed while Next was still loading: Replay wins
+  if (!takeHeart()) {
+    setGame(null);
+    ui.showNoHearts();
+    return;
+  }
   setGame(new Game(current.level));
   ui.showHud(current.level.name);
   updateHud();
+}
+
+// Restart and Menu buttons. Leaving a level after the first move counts as a loss, so ask first.
+function requestRestart() {
+  confirmIfPlaying(() => {
+    leaveAttempt();
+    startAttempt();
+  });
+}
+
+function requestMenu() {
+  confirmIfPlaying(() => {
+    leaveAttempt();
+    showMenu();
+  });
+}
+
+function confirmIfPlaying(leave) {
+  const playing = game && game.state === 'playing' && !untouched();
+  if (playing) ui.showConfirmLeave(leave);
+  else leave();
+}
+
+// The level is open but no car has left the lot yet.
+function untouched() {
+  return game !== null && game.state === 'playing' && game.lotCars().length === game.cars.length;
+}
+
+// Leaving before the first move is free: the heart taken at the start comes back.
+function leaveAttempt() {
+  if (untouched()) giveHeartBack();
 }
 
 function updateHud() {
@@ -119,6 +158,9 @@ function onPointerDown(event) {
   sfx.tap();
   renderer.onCarMoved(result);
   updateHud();
+  // Give the heart back the moment the rules say "won", before any animation: closing the tab
+  // during the final animation must not cost the heart.
+  if (result.state === 'won') giveHeartBack();
   if (result.state !== 'playing') showResultWhenIdle(game);
 }
 
@@ -155,6 +197,41 @@ function toggleMute() {
   unlockAudio();
 }
 
+// ---------- Hearts (rules in src/core/hearts.js, storage in src/ui/progress.js) ----------
+
+// Applies the refills earned since the last check, saves them and updates every hearts line.
+// Runs once a second, so the "next in 12:34" countdown ticks on screen.
+function refreshHearts() {
+  const now = Date.now();
+  const saved = loadHearts();
+  const state = updateHearts(saved, now);
+  if (state.hearts !== saved.hearts || state.regenStart !== saved.regenStart) saveHearts(state);
+  ui.setHearts({ hearts: state.hearts, max: CONFIG.HEARTS.MAX, msLeft: msUntilNextHeart(state, now) });
+}
+
+// Returns false when no heart is left.
+function takeHeart() {
+  if (!CONFIG.HEARTS.ENABLED) return true;
+  const next = spendHeart(loadHearts(), Date.now());
+  if (next === null) return false;
+  saveHearts(next);
+  refreshHearts();
+  return true;
+}
+
+function giveHeartBack() {
+  if (!CONFIG.HEARTS.ENABLED) return;
+  saveHearts(refundHeart(loadHearts(), Date.now()));
+  refreshHearts();
+}
+
+// "Refill hearts" on the out-of-hearts panel, so a reviewer is never locked out for 30 minutes.
+function refillHearts() {
+  saveHearts(fullHearts());
+  refreshHearts();
+  showLevelSelect();
+}
+
 // Phone buzz where supported (not on iPhone Safari or desktops). Mute silences it too.
 function vibrate(pattern) {
   if (!isMuted() && navigator.vibrate) navigator.vibrate(pattern);
@@ -183,4 +260,6 @@ for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'])
 }
 canvas.addEventListener('pointerdown', onPointerDown);
 renderer.resize(); // the frame loop starts when a level starts (renderer.setGame)
+refreshHearts();
+setInterval(refreshHearts, 1000); // one timer for the whole visit (hearts refill and countdown)
 boot();

@@ -9,6 +9,10 @@ Tap a car. If it has a free route to an exit gate, it drives out of the lot into
 Three cars of one color in the holder clear. Empty the lot and the holder to win; you lose
 when the holder fills up with no match, or when no car can move.
 
+Hearts: you have up to 5. Losing a level (or leaving it after the first move) costs one heart;
+winning costs nothing. One heart comes back every 30 minutes. **Reviewers:** if you run out,
+the "Out of hearts" panel has a *Refill hearts (for testing)* button, so you are never locked out.
+
 Plain HTML, CSS and JavaScript (ES modules + Canvas 2D). No frameworks, no build step,
 no runtime dependencies.
 

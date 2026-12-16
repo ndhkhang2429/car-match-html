@@ -232,3 +232,11 @@ button:disabled {
     font-size: 48px;
   }
 }
+
+/* Hearts line in menus and result panels ("♥ 4/5 · next in 12:34"). */
+.hearts {
+  margin: 0;
+  font-weight: bold;
+  color: #ff6f7d;
+  font-variant-numeric: tabular-nums; /* the countdown does not wobble */
+}

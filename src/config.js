@@ -103,6 +103,15 @@ export const CONFIG = {
     LOSE_PATTERN: [80, 60, 120], // vibrate, pause, vibrate (ms)
   },
 
+  // Lives. A heart is taken when a level starts and given back on a win, so losing - or leaving
+  // a level after the first move (Restart, Menu, closing the tab) - costs one heart.
+  HEARTS: {
+    ENABLED: true, // false = unlimited play while developing
+    MAX: 5,
+    REGEN_MS: 30 * 60 * 1000, // one heart back every 30 minutes, also while the game is closed
+    STORAGE_KEY: 'car-match-hearts', // localStorage key
+  },
+
   UI: {
     END_PANEL_DELAY_MS: 350, // pause after the last animation before the win/lose panel
     PROGRESS_STORAGE_KEY: 'car-match-progress', // localStorage key for won levels
