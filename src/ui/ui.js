@@ -17,16 +17,18 @@ export class UI {
     this.muted = muted;
     this.muteButtons = []; // every mute button made so far (HUD + menus), kept in sync
 
+    // Left: level name with the car counts under it. Right: icon buttons (labels hide on narrow screens).
     this.hudName = element('span', 'hud-name');
-    this.hudCars = element('span', 'hud-cars');
+    this.hudStats = element('span', 'hud-stats');
+    const info = element('div', 'hud-info');
+    info.append(this.hudName, this.hudStats);
     this.hudMute = this.muteButton(); // stays in the HUD even while the HUD is hidden
     this.hud = element('div', 'hud');
     this.hud.append(
-      this.hudName,
-      this.hudCars,
+      info,
       this.hudMute,
-      button('Restart', () => actions.restart()),
-      button('Menu', () => actions.menu()),
+      iconButton('↻', 'Restart', () => actions.restart()),
+      iconButton('☰', 'Menu', () => actions.menu()),
     );
 
     this.layer = element('div', 'panel-layer'); // dark backdrop + one centered panel
@@ -79,8 +81,9 @@ export class UI {
     this.hidePanel();
   }
 
-  updateHud(carsLeft) {
-    this.hudCars.textContent = `Cars left: ${carsLeft}`;
+  // Cars still parked in the lot, and how full the holder ("row") is.
+  updateHud(inLot, inHolder, holderSize) {
+    this.hudStats.textContent = `In lot: ${inLot} · Row: ${inHolder}/${holderSize}`;
   }
 
   showWin(hasNext) {
@@ -133,6 +136,15 @@ function updateMuteButton(node, muted) {
   node.textContent = muted ? '🔇' : '🔊';
   node.setAttribute('aria-label', muted ? 'Sound off' : 'Sound on');
   node.title = muted ? 'Turn sound on' : 'Turn sound off';
+}
+
+// A button with an icon and a text label; styles.css hides the label on narrow screens,
+// and aria-label keeps the name for screen readers either way.
+function iconButton(icon, label, onClick) {
+  const node = button('', onClick, 'icon-button');
+  node.append(element('span', 'icon', icon), element('span', 'label', label));
+  node.setAttribute('aria-label', label);
+  return node;
 }
 
 function button(label, onClick, className) {

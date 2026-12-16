@@ -88,7 +88,7 @@ function restartLevel() {
 }
 
 function updateHud() {
-  ui.updateHud(game.lotCars().length + game.holder.length);
+  ui.updateHud(game.lotCars().length, game.holder.length, game.holderSize);
 }
 
 // Pointer Events cover mouse, touch and pen with one API.

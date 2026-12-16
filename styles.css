@@ -63,17 +63,30 @@ body {
   background: rgba(0, 0, 0, 0.35);
 }
 
-.hud-name {
-  font-weight: bold;
+/* Name on top, counts below. flex: 1 takes the free space; min-width: 0 lets long text end
+   with "..." instead of pushing the buttons off screen. */
+.hud-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.hud-name,
+.hud-stats {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.hud-cars {
-  margin-right: auto;
+.hud-name {
+  font-weight: bold;
+}
+
+.hud-stats {
+  font-size: 13px;
   opacity: 0.8;
-  white-space: nowrap;
 }
 
 .panel-layer {
@@ -135,6 +148,29 @@ button.primary {
 
 button.mute {
   min-width: 40px;
+}
+
+.hud button {
+  flex-shrink: 0; /* buttons keep their size; the level name gives way */
+}
+
+.icon-button .icon {
+  margin-right: 6px;
+}
+
+/* Narrow phones: icon-only buttons, so the level name always has room. */
+@media (max-width: 420px) {
+  .icon-button .label {
+    display: none;
+  }
+
+  .icon-button .icon {
+    margin-right: 0;
+  }
+
+  .icon-button {
+    min-width: 40px;
+  }
 }
 
 .level-grid {
