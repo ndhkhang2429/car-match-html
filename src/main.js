@@ -28,6 +28,9 @@ let levelIndex = null; // contents of levels/index.json: { palette, levels }
 let current = null; // level being played: { index, file, level }
 let game = null; // the running Game, or null on menus
 const parsedLevels = new Map(); // file -> parsed level (read-only, shared by every restart)
+// Goes up by one on every screen change. A level load remembers the number it started with;
+// if the number changed while the file was downloading, the player has moved on: drop the result.
+let screenChange = 0;
 
 // fetch() is async (like a UnityWebRequest coroutine); await waits without freezing the page.
 async function loadJson(path) {
@@ -59,29 +62,37 @@ function setGame(newGame) {
 }
 
 function showMenu() {
+  screenChange++;
   setGame(null);
   ui.showMenu();
 }
 
 function showLevelSelect() {
+  screenChange++;
   setGame(null);
   ui.showLevelSelect(levelIndex.levels.length, (i) => isUnlocked(levelIndex.levels, i));
 }
 
 async function startLevel(index) {
+  const ticket = ++screenChange;
   const file = levelIndex.levels[index];
+  let level;
   try {
-    current = { index, file, level: await loadLevel(file) };
+    level = await loadLevel(file);
   } catch (error) {
+    if (ticket !== screenChange) return; // player went elsewhere: no error panel over that screen
     setGame(null);
     ui.showError(error.message, true);
     return;
   }
+  if (ticket !== screenChange) return; // player pressed Menu or picked another level meanwhile
+  current = { index, file, level };
   restartLevel();
 }
 
 // Always a brand-new Game built from the parsed level data: nothing from the old game survives.
 function restartLevel() {
+  screenChange++; // e.g. Replay pressed while Next was still loading: Replay wins
   setGame(new Game(current.level));
   ui.showHud(current.level.name);
   updateHud();
