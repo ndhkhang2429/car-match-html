@@ -18,3 +18,4 @@
 | Fix: iPhone audio | Claude Code | Audio unlock now also listens to pointerup/touchend/click/keydown (a finger's pointerdown is not a user activation), and resumes after iOS interruptions | |
 | Fix: dev server crash | Claude Code | tools/serve.mjs answers 400 to a malformed URL instead of crashing (decodeURIComponent threw inside the async handler) | |
 | Fix: dev server file exposure | Claude Code | tools/serve.mjs: containment check with path.relative (startsWith let a same-prefix sibling folder through), hidden files/folders like .git refused, listens on 127.0.0.1 unless HOST is set | |
+| Fix: mobile touch behavior | Claude Code | styles.css: touch-action manipulation (no double-tap zoom, set on every UI element because it is not inherited), overscroll-behavior none, no text selection / long-press callout / tap highlight; error text stays selectable | |

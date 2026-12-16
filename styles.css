@@ -6,6 +6,14 @@ body {
   background: #222;
   color: #f2f2f2;
   font-family: system-ui, sans-serif;
+
+  /* Phone behavior: a game, not a web page. */
+  touch-action: manipulation; /* no double-tap zoom (iOS ignores user-scalable=no in the meta tag) */
+  overscroll-behavior: none; /* no pull-to-refresh or rubber-band bounce when swiping on the HUD */
+  -webkit-user-select: none; /* no text selection on long press (Safari still needs the prefix) */
+  user-select: none;
+  -webkit-touch-callout: none; /* no iOS "Copy / Look Up" bubble on long press */
+  -webkit-tap-highlight-color: transparent; /* no gray flash on tapped buttons (Android, iOS) */
 }
 
 #game {
@@ -32,6 +40,12 @@ body {
 #ui .hud,
 #ui .panel-layer {
   pointer-events: auto;
+}
+
+/* touch-action is not inherited, and the browser only combines it with parents up to the nearest
+   scrolling box (.panel scrolls). Set it on every UI element so double-tap zoom is off everywhere. */
+#ui * {
+  touch-action: manipulation;
 }
 
 /* Height matches CONFIG.LAYOUT.HUD_HEIGHT (52px). */
@@ -148,4 +162,6 @@ button:disabled {
   white-space: pre-wrap;
   font: 13px/1.4 monospace;
   background: #a33;
+  -webkit-user-select: text; /* error messages can still be copied */
+  user-select: text;
 }
