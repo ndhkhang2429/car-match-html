@@ -1,0 +1,147 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #222;
+  color: #f2f2f2;
+  font-family: system-ui, sans-serif;
+}
+
+#game {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  touch-action: none; /* no scroll or zoom gestures on the game area */
+}
+
+/* ---------- UI layer over the canvas ---------- */
+
+[hidden] {
+  display: none !important;
+}
+
+/* Lets taps through to the canvas except on the UI elements themselves. */
+#ui {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+#ui .hud,
+#ui .panel-layer {
+  pointer-events: auto;
+}
+
+/* Height matches CONFIG.LAYOUT.HUD_HEIGHT (52px). */
+.hud {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 52px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.hud-name {
+  font-weight: bold;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud-cars {
+  margin-right: auto;
+  opacity: 0.8;
+  white-space: nowrap;
+}
+
+.panel-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(320px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 24px;
+  border-radius: 16px;
+  background: #33373e;
+  text-align: center;
+}
+
+.panel h1,
+.panel h2,
+.panel p {
+  margin: 0 0 4px;
+}
+
+.title {
+  font-size: 40px;
+}
+
+button {
+  font: inherit;
+  font-weight: bold;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 10px;
+  color: #f2f2f2;
+  background: #4b515a;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  filter: brightness(1.15);
+}
+
+button.primary {
+  background: #2e86de;
+}
+
+.hud button {
+  padding: 8px 12px;
+}
+
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+button.level {
+  aspect-ratio: 1;
+  padding: 0;
+  font-size: 20px;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.error-text {
+  margin: 0;
+  padding: 12px;
+  border-radius: 8px;
+  text-align: left;
+  white-space: pre-wrap;
+  font: 13px/1.4 monospace;
+  background: #a33;
+}
