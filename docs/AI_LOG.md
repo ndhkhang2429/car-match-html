@@ -17,3 +17,4 @@
 | Code review | Claude Code | Strict review of the whole codebase: 13 findings (confirmed: dev server crash on bad URL, path traversal to a sibling folder, landscape cells 21-25px, level name hidden at 320px) | |
 | Fix: iPhone audio | Claude Code | Audio unlock now also listens to pointerup/touchend/click/keydown (a finger's pointerdown is not a user activation), and resumes after iOS interruptions | |
 | Fix: dev server crash | Claude Code | tools/serve.mjs answers 400 to a malformed URL instead of crashing (decodeURIComponent threw inside the async handler) | |
+| Fix: dev server file exposure | Claude Code | tools/serve.mjs: containment check with path.relative (startsWith let a same-prefix sibling folder through), hidden files/folders like .git refused, listens on 127.0.0.1 unless HOST is set | |
