@@ -30,7 +30,8 @@ export function setMuted(value) {
   }
 }
 
-// Browsers only start audio after a user gesture, so call this from a tap or click handler.
+// Browsers only start audio inside a user gesture, so main.js calls this from tap and click events.
+// A sound played before that waits in the paused context and plays as soon as it resumes.
 export function unlockAudio() {
   if (!muted) getContext();
 }
@@ -41,7 +42,8 @@ function getContext() {
     if (!AudioContextClass) return null; // no Web Audio: play nothing
     context = new AudioContextClass();
   }
-  if (context.state === 'suspended') context.resume();
+  // 'suspended' = not started yet; 'interrupted' = iOS paused it (phone call, alarm).
+  if (context.state !== 'running') context.resume();
   return context;
 }
 

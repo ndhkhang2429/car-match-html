@@ -164,7 +164,12 @@ async function boot() {
 }
 
 window.addEventListener('resize', () => renderer.resize());
-document.addEventListener('pointerdown', unlockAudio); // any first tap or click starts audio
+// Browsers start audio only inside a "user activation" event. A finger's pointerdown does NOT
+// count (pointerup, touchend, click and keydown do), so listen to all of them. They stay on
+// for the whole visit: iPhones pause audio after a call or alarm, and the next tap resumes it.
+for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) {
+  document.addEventListener(type, unlockAudio);
+}
 canvas.addEventListener('pointerdown', onPointerDown);
 renderer.resize();
 renderer.start();
