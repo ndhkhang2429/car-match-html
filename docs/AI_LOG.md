@@ -1,15 +1,15 @@
-# AI usage log
+# Nhật ký dùng AI
 
-| Task | Tool | What the AI did | What I fixed |
-|------|------|-----------------|--------------|
-| Setup | Claude Code | Project skeleton: Canvas page, ES modules, dev server, `npm test` / `npm run check` | Viết CLAUDE.md (bối cảnh, luật chơi, kiến trúc, quy tắc làm việc) để định hướng AI từ đầu. |
-| Core rules | Claude Code | Level parsing with clear errors, BFS exit path, `Game.tap()` returning events, unit tests | Chọn luật ra cổng cho bản đầu; khi yêu cầu mới đổi mặc định, giữ field `exits` mặc định mở 4 cạnh. |
-| Exit gates | Claude Code | Changed exits from whole sides to gate cells; level 1 redesigned | So với game gốc (ảnh màn 11): xe phải ra đúng ô cổng, xe đứng ở cổng chặn xe phía sau. Luật "ra mọi cạnh" sai nên tôi yêu cầu đổi. |
-| Rendering + drive | Claude Code | Canvas renderer, ring road, cars drive along the path into their holder slot, matches pop after all 3 park | Yêu cầu xe chạy thật ra cổng rồi vào ô holder như vào chỗ đỗ, thay vì nhảy thẳng lên holder. |
-| UI screens | Claude Code | Menu, level select with locks, HUD, win/lose/error panels, restart builds a new Game | — |
-| Solver + levels | Claude Code | DFS solver with memo, check tool, 5 levels tuned by simulated win rate (100→14%) | Đặt mục tiêu độ khó 5 level (100/85/60/35/15%), level 1 phải tự dạy luật. |
-| Juice + audio | Claude Code | Ease-out drive, pop + particles, WebAudio sounds, mute, vibration | — |
-| Code review | Claude Code | Strict review (14 findings); fixed dev-server crash and file exposure, iPhone audio, mobile touch, small-screen HUD, load race, memory leak | Yêu cầu review khắt khe và duyệt từng lỗi trước khi sửa; chỉ ra game chỉ chơi màn dọc nên dùng lớp phủ nhắc xoay máy. |
-| Hearts | Claude Code | Hearts as pure tested functions: spend at start, refund on win, refill every 30 min | Chọn "chỉ mất tim khi thua" giống game gốc; tối đa 5 tim, hồi 30 phút. |
-| Gold | Claude Code | Gold wallet, first-win reward, +3 slots offer, pay to keep a heart, tests | Thiết kế luồng vàng: thưởng 20 chỉ lần thắng đầu; thua thì mời +3 ô (1 lần/ván), rồi mời giữ tim; chốt giá 50/30/20. |
-| Git + deploy | Claude Code | 6 feature commits, README, live-site checks | Tự commit/push, bật GitHub Pages, gắn tag bản nộp và làm tính năng mới trên nhánh riêng; ghi rõ trong README việc commit gom lúc đầu. |
+| Việc | Công cụ | AI làm gì | Bạn phải sửa gì |
+|------|---------|-----------|-----------------|
+| Khung dự án | Claude Code | Tạo trang Canvas, ES modules, dev server, `npm test` / `npm run check` | — |
+| Luật chơi cốt lõi | Claude Code | Đọc file màn và báo lỗi rõ ràng, BFS tìm đường ra, `Game.tap()` trả về event, unit test | — |
+| Luật lối ra | Claude Code | Cho xe ra ở bất kỳ cạnh nào của bãi | Sai so với game gốc (ảnh màn 11): xe phải ra đúng ô cổng, xe đứng ở cổng chặn xe phía sau. Tôi yêu cầu đổi sang ô cổng. |
+| Vẽ + hoạt cảnh xe | Claude Code | Renderer canvas; bản đầu cho xe nhảy thẳng lên holder | Không giống game gốc: tôi yêu cầu xe chạy theo đường ra cổng rồi vào ô holder như vào chỗ đỗ. |
+| Màn hình UI | Claude Code | Menu, chọn màn có khoá, HUD, panel thắng/thua/lỗi | — |
+| Solver + 5 màn | Claude Code | Solver DFS có nhớ trạng thái, `npm run check`, chỉnh 5 màn theo tỉ lệ thắng mô phỏng (100→14%) | — |
+| Hiệu ứng + âm thanh | Claude Code | Xe chạy ease-out, nổ bộ ba có hạt, âm thanh WebAudio, nút tắt tiếng, rung | — |
+| Review + sửa lỗi | Claude Code | Tự review, tìm 14 lỗi (dev server sập, lộ file, âm thanh iPhone, cảm ứng, HUD máy nhỏ…) và sửa từng lỗi | AI định làm thêm bố cục màn hình ngang; game chỉ chơi dọc nên tôi đổi sang lớp phủ nhắc xoay máy. |
+| Tim | Claude Code | Hàm thuần có test: trừ tim khi vào màn, trả lại khi thắng, hồi 1 tim mỗi 30 phút | Không phải sửa; tôi tự chơi thử để kiểm tra. |
+| Vàng | Claude Code | Thưởng vàng lần thắng đầu, mời +3 ô khi thua vì đầy holder, trả vàng để giữ tim | Không phải sửa; tôi tự chơi thử để kiểm tra. |
+| Nhật ký AI | Claude Code | Ghi nhật ký khoảng 30 dòng, mỗi dòng rất dài | Đề yêu cầu 5–15 dòng theo mẫu; tôi yêu cầu gom lại và viết lại theo đúng mẫu. |
