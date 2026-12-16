@@ -48,14 +48,15 @@ export class UI {
 
   setMuted(muted) {
     this.muted = muted;
-    // Drop buttons from menus that were closed; keep the HUD one.
-    this.muteButtons = this.muteButtons.filter((node) => node.isConnected || node === this.hudMute);
     for (const node of this.muteButtons) updateMuteButton(node, muted);
   }
 
   muteButton() {
     const node = button('', () => this.actions.toggleMute(), 'mute');
     updateMuteButton(node, this.muted);
+    // Forget the buttons of menus that were closed (keep the HUD one), so the list stays tiny:
+    // a closed menu's button is no longer in the page (isConnected = false).
+    this.muteButtons = this.muteButtons.filter((other) => other.isConnected || other === this.hudMute);
     this.muteButtons.push(node);
     return node;
   }

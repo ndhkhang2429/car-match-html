@@ -22,3 +22,4 @@
 | Fix: phone held sideways | Claude Code | Portrait-only game: a "rotate your phone" overlay shown by a CSS media query (landscape + coarse pointer + height <= 500px), since iPhone Safari cannot lock orientation; desktops and tablets are not affected | |
 | Fix: HUD on small phones | Claude Code | HUD shows the level name over the counts ("In lot: 14 · Row: 1/7" instead of a confusing "Cars left"), Restart/Menu become icon buttons under 420px, name ends with "..." instead of vanishing | |
 | Fix: level load race | Claude Code | main.js counts screen changes; a level that finishes loading after the player pressed Menu or picked another level is dropped (reproduced on the old code with a slowed fetch) | |
+| Fix: mute button leak | Claude Code | UI.muteButtons is pruned every time a mute button is made, so closed menus' buttons are released (old: 51 kept after 50 menu visits, new: 2) | |
