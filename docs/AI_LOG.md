@@ -16,3 +16,4 @@
 | Juice + audio | Claude Code | Ease-out drive, pop + particle burst on match (renderer only, src/core untouched); src/audio/sfx.js with WebAudio-synthesized tap/blocked/match/win/lose sounds; mute button in HUD and menu (saved); vibration on match and lose; all values in config.js | |
 | Code review | Claude Code | Strict review of the whole codebase: 13 findings (confirmed: dev server crash on bad URL, path traversal to a sibling folder, landscape cells 21-25px, level name hidden at 320px) | |
 | Fix: iPhone audio | Claude Code | Audio unlock now also listens to pointerup/touchend/click/keydown (a finger's pointerdown is not a user activation), and resumes after iOS interruptions | |
+| Fix: dev server crash | Claude Code | tools/serve.mjs answers 400 to a malformed URL instead of crashing (decodeURIComponent threw inside the async handler) | |

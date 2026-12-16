@@ -20,7 +20,15 @@ const MIME_TYPES = {
 };
 
 const server = http.createServer(async (req, res) => {
-  const urlPath = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+  // A malformed address (e.g. "/%E0%A4%A") makes decodeURIComponent throw. Answer 400 instead of
+  // letting the error escape: an unhandled error in this async handler would stop the whole server.
+  let urlPath;
+  try {
+    urlPath = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+  } catch {
+    res.writeHead(400).end('Bad request');
+    return;
+  }
   const relativePath = urlPath.endsWith('/') ? urlPath + 'index.html' : urlPath;
   const filePath = path.join(ROOT, relativePath);
 
