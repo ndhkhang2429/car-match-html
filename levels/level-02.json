@@ -1,0 +1,15 @@
+{
+  "name": "Side Streets",
+  "holderSize": 7,
+  "exits": [
+    { "side": "top", "index": 2 },
+    { "side": "left", "index": 2 },
+    { "side": "right", "index": 2 }
+  ],
+  "grid": [
+    "#C.D#",
+    "#BAC#",
+    "AB#DB",
+    "#AdC#"
+  ]
+}

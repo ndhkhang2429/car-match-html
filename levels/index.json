@@ -1,0 +1,19 @@
+{
+  "palette": {
+    "A": { "name": "red",    "fill": "#e74c3c", "symbol": "●" },
+    "B": { "name": "blue",   "fill": "#3498db", "symbol": "■" },
+    "C": { "name": "green",  "fill": "#2ecc71", "symbol": "▲" },
+    "D": { "name": "yellow", "fill": "#f1c40f", "symbol": "◆" },
+    "E": { "name": "purple", "fill": "#9b59b6", "symbol": "★" },
+    "F": { "name": "orange", "fill": "#e67e22", "symbol": "▼" },
+    "G": { "name": "pink",   "fill": "#ff7eb6", "symbol": "♥" },
+    "H": { "name": "cyan",   "fill": "#1abc9c", "symbol": "✚" }
+  },
+  "levels": [
+    "level-01.json",
+    "level-02.json",
+    "level-03.json",
+    "level-04.json",
+    "level-05.json"
+  ]
+}

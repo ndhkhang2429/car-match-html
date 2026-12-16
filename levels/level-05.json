@@ -1,0 +1,18 @@
+{
+  "name": "Gridlock",
+  "holderSize": 7,
+  "exits": [
+    { "side": "top", "index": 3 },
+    { "side": "left", "index": 4 },
+    { "side": "right", "index": 4 }
+  ],
+  "grid": [
+    "###.###",
+    "##CaD##",
+    "#CE#AC#",
+    "#gBABe#",
+    ".DE#GF.",
+    "#BgAfA#",
+    "##DFA##"
+  ]
+}

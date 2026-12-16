@@ -1,0 +1,15 @@
+{
+  "name": "Two Ways Out",
+  "holderSize": 7,
+  "exits": [
+    { "side": "top", "index": 2 },
+    { "side": "bottom", "index": 2 }
+  ],
+  "grid": [
+    "#C.D#",
+    "DA#BC",
+    "ECdBE",
+    "#A#A#",
+    "#B.E#"
+  ]
+}

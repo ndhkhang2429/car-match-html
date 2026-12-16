@@ -1,0 +1,17 @@
+{
+  "name": "Busy Lot",
+  "holderSize": 7,
+  "exits": [
+    { "side": "top", "index": 1 },
+    { "side": "top", "index": 5 },
+    { "side": "bottom", "index": 3 }
+  ],
+  "grid": [
+    "#.###.#",
+    "#FEfDE#",
+    "AB#A#BA",
+    "CaA.AcD",
+    "ED#B#CF",
+    "###.###"
+  ]
+}
