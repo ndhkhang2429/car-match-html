@@ -1,0 +1,395 @@
+// Draws the game on a canvas and animates its events. Reads the Game state, never changes rules.
+import { CONFIG } from '../config.js';
+import { WALL } from '../core/board.js';
+
+const { LAYOUT, COLORS, CAR, SHAKE, DRIVE, HOLDER } = CONFIG;
+
+export class Renderer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.game = null;
+    this.palette = null;
+    this.viewWidth = 0; // canvas size in CSS pixels
+    this.viewHeight = 0;
+    this.layout = null; // positions and sizes, see computeLayout()
+    this.shakes = new Map(); // car id -> shake start time (ms)
+    // What the holder SHOWS. It lags behind game.holder while cars drive and matches clear.
+    // Entry: { car, x, flight, flightPos, clearsOnArrival, clearStart }
+    this.holderView = [];
+    this.lastFrame = 0;
+  }
+
+  // game = null clears the canvas (menus).
+  setGame(game, palette) {
+    this.game = game;
+    this.palette = palette;
+    this.shakes.clear();
+    this.holderView = [];
+    this.computeLayout();
+  }
+
+  // Match the backing store to real screen pixels (sharp on high-DPI), keep drawing in CSS pixels.
+  resize() {
+    const ratio = Math.min(window.devicePixelRatio || 1, CONFIG.MAX_PIXEL_RATIO);
+    this.viewWidth = this.canvas.clientWidth;
+    this.viewHeight = this.canvas.clientHeight;
+    this.canvas.width = Math.round(this.viewWidth * ratio);
+    this.canvas.height = Math.round(this.viewHeight * ratio);
+    this.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    this.computeLayout();
+  }
+
+  // Draw every frame, like Update() in Unity. requestAnimationFrame calls loop once per screen refresh.
+  start() {
+    const loop = (now) => {
+      this.draw(now);
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
+
+  shake(carId) {
+    this.shakes.set(carId, performance.now());
+  }
+
+  // A 'moved' event from game.tap(): start the drive to the holder.
+  onCarMoved(event) {
+    const car = this.game.cars[event.carId];
+    this.holderView.splice(this.insertIndex(car.color), 0, {
+      car,
+      x: null, // left edge in the holder, set on arrival
+      flight: { cells: event.path, start: performance.now() },
+      flightPos: null, // { x, y, size } while driving
+      clearsOnArrival: event.matched ? event.matched.carIds : null,
+      clearStart: null,
+    });
+  }
+
+  // True while any car is driving or a match is still clearing.
+  isBusy() {
+    return this.holderView.some(
+      (entry) => entry.flight || entry.clearsOnArrival || entry.clearStart !== null,
+    );
+  }
+
+  // Same rule as the Game: right after the last car of this color, else at the end.
+  insertIndex(color) {
+    for (let i = this.holderView.length - 1; i >= 0; i--) {
+      const entry = this.holderView[i];
+      if (entry.car.color === color && entry.clearStart === null) return i + 1;
+    }
+    return this.holderView.length;
+  }
+
+  // Screen point (CSS pixels) -> { col, row } of the lot, or null when outside the lot.
+  cellAt(x, y) {
+    if (!this.layout || !this.game) return null;
+    const { lotX, lotY, cell } = this.layout;
+    const col = Math.floor((x - lotX) / cell);
+    const row = Math.floor((y - lotY) / cell);
+    return this.game.board.isInside(col, row) ? { col, row } : null;
+  }
+
+  // Stack holder, main road and lot vertically; size the cells to fit both width and height.
+  computeLayout() {
+    if (!this.game || this.viewWidth === 0) return;
+    const { width: cols, height: rows } = this.game.board;
+    const slotCount = this.game.holderSize;
+    const availableWidth = this.viewWidth - 2 * LAYOUT.PADDING;
+
+    const slot = Math.min(
+      LAYOUT.MAX_SLOT_SIZE,
+      (availableWidth - (slotCount - 1) * LAYOUT.SLOT_GAP) / slotCount,
+    );
+    const holderWidth = slotCount * slot + (slotCount - 1) * LAYOUT.SLOT_GAP;
+
+    // Around the lot on every side: the fence, then the ring road (its top part is the main road).
+    const ring = LAYOUT.EXIT_BAND + LAYOUT.ROAD_WIDTH;
+    const fixedHeight = slot + LAYOUT.SECTION_GAP + 2 * ring;
+    const areaHeight = this.viewHeight - LAYOUT.HUD_HEIGHT; // the HUD bar covers the top
+    const cell = Math.floor(Math.max(1, Math.min(
+      LAYOUT.MAX_CELL_SIZE,
+      (availableWidth - 2 * ring) / cols,
+      (areaHeight - 2 * LAYOUT.PADDING - fixedHeight) / rows,
+    )));
+
+    // Center the whole stack vertically below the HUD.
+    const totalHeight = fixedHeight + rows * cell;
+    const top = LAYOUT.HUD_HEIGHT + Math.max(LAYOUT.PADDING, (areaHeight - totalHeight) / 2);
+    const lotX = (this.viewWidth - cols * cell) / 2;
+    const lotY = top + slot + LAYOUT.SECTION_GAP + ring;
+    const toRoadCenter = LAYOUT.EXIT_BAND + LAYOUT.ROAD_WIDTH / 2;
+
+    this.layout = {
+      slot,
+      holderX: (this.viewWidth - holderWidth) / 2,
+      holderY: top,
+      cell,
+      lotX,
+      lotY,
+      // Center lines of the ring road. road.top is also the main road.
+      road: {
+        top: lotY - toRoadCenter,
+        bottom: lotY + rows * cell + toRoadCenter,
+        left: lotX - toRoadCenter,
+        right: lotX + cols * cell + toRoadCenter,
+      },
+    };
+  }
+
+  draw(now) {
+    const dt = this.lastFrame ? (now - this.lastFrame) / 1000 : 0; // seconds, like Time.deltaTime
+    this.lastFrame = now;
+
+    const ctx = this.ctx;
+    ctx.fillStyle = CONFIG.BACKGROUND_COLOR;
+    ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
+    if (!this.game || !this.layout) return;
+
+    this.updateHolderView(now, dt);
+    this.drawRoads();
+    this.drawLot(now);
+    this.drawHolder();
+    this.drawDrivingCars();
+  }
+
+  // ---------- Holder animation ----------
+
+  updateHolderView(now, dt) {
+    const { slot, cell } = this.layout;
+
+    this.holderView.forEach((entry, index) => {
+      if (!entry.flight) return;
+      const points = this.drivePoints(entry.flight.cells, index);
+      const distance = ((now - entry.flight.start) / 1000) * DRIVE.SPEED * cell;
+      const { x, y, progress } = pointAlong(points, distance);
+      entry.flightPos = { x, y, size: cell + (slot - cell) * progress };
+      if (progress >= 1) {
+        entry.flight = null;
+        entry.flightPos = null;
+        entry.x = this.slotX(index);
+      }
+    });
+    this.startReadyClears(now);
+
+    // Matched cars finish shrinking, then leave the view; the rest slide left.
+    this.holderView = this.holderView.filter(
+      (entry) => entry.clearStart === null || now - entry.clearStart < HOLDER.CLEAR_MS,
+    );
+
+    // Slide every parked car toward its slot (smooth, frame-rate independent).
+    const blend = 1 - Math.exp(-HOLDER.SLIDE_RATE * dt);
+    this.holderView.forEach((entry, index) => {
+      if (entry.flight) return;
+      entry.x += (this.slotX(index) - entry.x) * blend;
+    });
+  }
+
+  // A match starts shrinking only when all of its cars have parked (the last one may not be
+  // the one that made the match, if it had a longer drive).
+  startReadyClears(now) {
+    for (const entry of this.holderView) {
+      if (!entry.clearsOnArrival) continue;
+      const group = this.holderView.filter((other) => entry.clearsOnArrival.includes(other.car.id));
+      if (group.some((other) => other.flight)) continue;
+      for (const other of group) other.clearStart = now;
+      entry.clearsOnArrival = null;
+    }
+  }
+
+  slotX(index) {
+    return this.layout.holderX + index * (this.layout.slot + LAYOUT.SLOT_GAP);
+  }
+
+  /**
+   * Screen points of the whole drive: cell centers inside the lot up to the gate,
+   * then along the ring road to the main road, then up into the holder slot.
+   * Rebuilt every frame from the layout, so a window resize mid-drive still works.
+   */
+  drivePoints(cells, slotIndex) {
+    const { cell, lotX, lotY, slot, holderY, road } = this.layout;
+    const points = cells.slice(0, -1).map((c) => ({
+      x: lotX + (c.col + 0.5) * cell,
+      y: lotY + (c.row + 0.5) * cell,
+    }));
+
+    // The last path cell is outside the grid: compare it with the gate cell to get the direction.
+    const gate = points[points.length - 1];
+    const outside = cells[cells.length - 1];
+    const gateCell = cells[cells.length - 2];
+    if (outside.row < gateCell.row) {
+      points.push({ x: gate.x, y: road.top });
+    } else if (outside.row > gateCell.row) {
+      const sideX = gate.x < (road.left + road.right) / 2 ? road.left : road.right;
+      points.push({ x: gate.x, y: road.bottom }, { x: sideX, y: road.bottom }, { x: sideX, y: road.top });
+    } else {
+      const sideX = outside.col < gateCell.col ? road.left : road.right;
+      points.push({ x: sideX, y: gate.y }, { x: sideX, y: road.top });
+    }
+
+    const slotCenterX = this.slotX(slotIndex) + slot / 2;
+    points.push({ x: slotCenterX, y: road.top }, { x: slotCenterX, y: holderY + slot / 2 });
+    return points;
+  }
+
+  // ---------- Drawing ----------
+
+  drawRoads() {
+    const ctx = this.ctx;
+    const { road } = this.layout;
+    const half = LAYOUT.ROAD_WIDTH / 2;
+
+    ctx.fillStyle = COLORS.ROAD;
+    ctx.fillRect(0, road.top - half, this.viewWidth, LAYOUT.ROAD_WIDTH); // main road
+    ctx.fillRect(road.left - half, road.top, LAYOUT.ROAD_WIDTH, road.bottom - road.top + half);
+    ctx.fillRect(road.right - half, road.top, LAYOUT.ROAD_WIDTH, road.bottom - road.top + half);
+    ctx.fillRect(road.left - half, road.bottom - half, road.right - road.left + LAYOUT.ROAD_WIDTH, LAYOUT.ROAD_WIDTH);
+
+    ctx.strokeStyle = COLORS.ROAD_LINE;
+    ctx.lineWidth = 2;
+    ctx.setLineDash(CONFIG.ROAD_DASH);
+    ctx.beginPath();
+    ctx.moveTo(0, road.top);
+    ctx.lineTo(this.viewWidth, road.top);
+    ctx.moveTo(road.left, road.top);
+    ctx.lineTo(road.left, road.bottom);
+    ctx.lineTo(road.right, road.bottom);
+    ctx.lineTo(road.right, road.top);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  drawLot(now) {
+    const ctx = this.ctx;
+    const board = this.game.board;
+    const { cell, lotX, lotY } = this.layout;
+    const lotWidth = board.width * cell;
+    const lotHeight = board.height * cell;
+    const band = LAYOUT.EXIT_BAND;
+
+    // Closed fence around the lot, with a road-colored gap at every exit gate.
+    ctx.fillStyle = COLORS.FENCE;
+    ctx.fillRect(lotX - band, lotY - band, lotWidth + 2 * band, lotHeight + 2 * band);
+    ctx.fillStyle = COLORS.ROAD;
+    for (const exit of board.exits) {
+      const x = lotX + exit.col * cell;
+      const y = lotY + exit.row * cell;
+      if (exit.side === 'top') ctx.fillRect(x, lotY - band, cell, band);
+      if (exit.side === 'bottom') ctx.fillRect(x, lotY + lotHeight, cell, band);
+      if (exit.side === 'left') ctx.fillRect(lotX - band, y, band, cell);
+      if (exit.side === 'right') ctx.fillRect(lotX + lotWidth, y, band, cell);
+    }
+
+    ctx.fillStyle = COLORS.LOT;
+    ctx.fillRect(lotX, lotY, lotWidth, lotHeight);
+
+    const tileInset = cell * CAR.TILE_INSET;
+    for (let row = 0; row < board.height; row++) {
+      for (let col = 0; col < board.width; col++) {
+        const x = lotX + col * cell;
+        const y = lotY + row * cell;
+        ctx.fillStyle = board.cells[row][col] === WALL ? COLORS.WALL : COLORS.CELL;
+        ctx.fillRect(x + tileInset, y + tileInset, cell - 2 * tileInset, cell - 2 * tileInset);
+      }
+    }
+
+    for (const car of this.game.lotCars()) {
+      const x = lotX + car.col * cell + this.shakeOffset(car.id, now);
+      const y = lotY + car.row * cell;
+      this.drawCar(car, x, y, cell);
+    }
+  }
+
+  drawHolder() {
+    const { slot, holderY } = this.layout;
+    for (let i = 0; i < this.game.holderSize; i++) {
+      this.fillRoundRect(this.slotX(i), holderY, slot, slot, slot * CAR.CORNER_RADIUS, COLORS.SLOT);
+    }
+    const now = performance.now();
+    for (const entry of this.holderView) {
+      if (entry.flight) continue; // drawn by drawDrivingCars()
+      const scale = entry.clearStart === null ? 1 : Math.max(0, 1 - (now - entry.clearStart) / HOLDER.CLEAR_MS);
+      const size = slot * scale;
+      this.drawCar(entry.car, entry.x + (slot - size) / 2, holderY + (slot - size) / 2, size);
+    }
+  }
+
+  // Driving cars are drawn last so they pass over the lot, roads and holder.
+  drawDrivingCars() {
+    for (const entry of this.holderView) {
+      if (!entry.flightPos) continue;
+      const { x, y, size } = entry.flightPos;
+      this.drawCar(entry.car, x - size / 2, y - size / 2, size);
+    }
+  }
+
+  // Horizontal wiggle that fades out over SHAKE.DURATION_MS. 0 when the car is not shaking.
+  shakeOffset(carId, now) {
+    const start = this.shakes.get(carId);
+    if (start === undefined) return 0;
+    const progress = (now - start) / SHAKE.DURATION_MS;
+    if (progress >= 1) {
+      this.shakes.delete(carId);
+      return 0;
+    }
+    const wave = Math.sin(progress * SHAKE.CYCLES * 2 * Math.PI);
+    return wave * SHAKE.AMPLITUDE * this.layout.cell * (1 - progress);
+  }
+
+  // A car fills the square (x, y, size) minus a small inset. Hidden cars are gray with "?".
+  drawCar(car, x, y, size) {
+    if (size <= 0) return;
+    const inset = size * CAR.INSET;
+    const carSize = size - 2 * inset;
+    const entry = this.palette[car.color];
+    const fill = car.hidden ? COLORS.HIDDEN_CAR : entry.fill;
+    this.fillRoundRect(x + inset, y + inset, carSize, carSize, carSize * CAR.CORNER_RADIUS, fill);
+
+    const ctx = this.ctx;
+    ctx.fillStyle = car.hidden ? COLORS.HIDDEN_TEXT : COLORS.SYMBOL;
+    ctx.font = `bold ${Math.round(carSize * CAR.SYMBOL_SIZE)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(car.hidden ? '?' : entry.symbol, x + size / 2, y + size / 2);
+  }
+
+  fillRoundRect(x, y, width, height, radius, color) {
+    const ctx = this.ctx;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.roundRect(x, y, width, height, radius);
+    ctx.fill();
+  }
+}
+
+/**
+ * Point at `distance` along a polyline. progress: 0 at the first point, 1 at (or past) the last.
+ * Like moving a transform along waypoints with Vector3.MoveTowards.
+ */
+export function pointAlong(points, distance) {
+  let total = 0;
+  for (let i = 1; i < points.length; i++) total += segmentLength(points[i - 1], points[i]);
+  if (total === 0 || distance >= total) {
+    const last = points[points.length - 1];
+    return { x: last.x, y: last.y, progress: 1 };
+  }
+
+  let left = Math.max(0, distance);
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    const length = segmentLength(a, b);
+    if (left <= length) {
+      const t = length === 0 ? 0 : left / length;
+      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, progress: distance / total };
+    }
+    left -= length;
+  }
+  const last = points[points.length - 1];
+  return { x: last.x, y: last.y, progress: 1 };
+}
+
+function segmentLength(a, b) {
+  return Math.hypot(b.x - a.x, b.y - a.y);
+}
