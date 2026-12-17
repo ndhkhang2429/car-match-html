@@ -1,21 +1,23 @@
 {
-  "name": "Gridlock",
+  "name": "Overdrive Maze",
   "holderSize": 7,
   "exits": [
-    { "side": "top", "index": 3 },
-    { "side": "left", "index": 4 },
-    { "side": "right", "index": 4 }
+    { "side": "top", "index": 1 },
+    { "side": "top", "index": 4 }
   ],
   "grid": [
-    "###.###",
-    "##CaD##",
-    "#CE#AC#",
-    "#gBABe#",
-    ".DE@GF.",
-    "#BgAfA#",
-    "##DHH##"
+    ".......",
+    ".A@C@B.",
+    ".c#b#d.",
+    ".D.a.B.",
+    ".e#E#F.",
+    ".A.f.B.",
+    ".g#g#a.",
+    ".B.h.A.",
+    ".a#H#h."
   ],
   "tunnels": [
-    { "col": 3, "row": 4, "dir": "down", "cars": "FhA" }
+    { "col": 2, "row": 1, "dir": "up", "cars": "BCG" },
+    { "col": 4, "row": 1, "dir": "up", "cars": "DEF" }
   ]
 }

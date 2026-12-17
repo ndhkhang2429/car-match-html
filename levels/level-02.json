@@ -6,21 +6,16 @@
     { "side": "top", "index": 1 },
     { "side": "top", "index": 2 },
     { "side": "top", "index": 3 },
-    { "side": "top", "index": 4 },
-    { "side": "top", "index": 5 }
+    { "side": "top", "index": 4 }
   ],
   "grid": [
-    "......",
-    "@.DA.@",
-    "BC##EF",
-    ".ABDC.",
-    "F#EB#D",
-    "CD..AE",
-    "#FCBF#",
-    ".EDAC."
+    ".....",
+    ".A@B.",
+    ".C.D.",
+    ".A.B.",
+    ".C.D."
   ],
   "tunnels": [
-    { "col": 0, "row": 1, "dir": "up", "cars": "ABEFC" },
-    { "col": 5, "row": 1, "dir": "up", "cars": "ABEFD" }
+    { "col": 2, "row": 1, "dir": "up", "cars": "ABCD" }
   ]
 }

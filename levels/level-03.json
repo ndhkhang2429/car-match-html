@@ -1,15 +1,18 @@
 {
-  "name": "Two Ways Out",
+  "name": "Hidden Grid",
   "holderSize": 7,
   "exits": [
-    { "side": "top", "index": 2 },
-    { "side": "bottom", "index": 2 }
+    { "side": "top", "index": 1 },
+    { "side": "top", "index": 3 },
+    { "side": "top", "index": 5 }
   ],
   "grid": [
-    "#C.D#",
-    "DA#BC",
-    "ECdBE",
-    "#A#A#",
-    "#B.E#"
+    ".......",
+    ".A#b.C.",
+    ".d.E#f.",
+    ".B#c.D.",
+    ".e.F#a.",
+    ".C#d.E.",
+    ".f.A.B."
   ]
 }
