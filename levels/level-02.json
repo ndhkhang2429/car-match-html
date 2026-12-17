@@ -2,17 +2,25 @@
   "name": "The Tunnel",
   "holderSize": 7,
   "exits": [
+    { "side": "top", "index": 0 },
+    { "side": "top", "index": 1 },
     { "side": "top", "index": 2 },
-    { "side": "left", "index": 2 },
-    { "side": "right", "index": 2 }
+    { "side": "top", "index": 3 },
+    { "side": "top", "index": 4 },
+    { "side": "top", "index": 5 }
   ],
   "grid": [
-    "#C.D#",
-    "#BAC#",
-    "AB.DB",
-    "#A@C#"
+    "......",
+    "@.DA.@",
+    "BC##EF",
+    ".ABDC.",
+    "F#EB#D",
+    "CD..AE",
+    "#FCBF#",
+    ".EDAC."
   ],
   "tunnels": [
-    { "col": 2, "row": 3, "dir": "up", "cars": "EDEE" }
+    { "col": 0, "row": 1, "dir": "up", "cars": "ABEFC" },
+    { "col": 5, "row": 1, "dir": "up", "cars": "ABEFD" }
   ]
 }
