@@ -1,8 +1,9 @@
 // Draws the game on a canvas and animates its events. Reads the Game state, never changes rules.
 import { CONFIG } from '../config.js';
 import { WALL } from '../core/board.js';
+import { TUNNEL_DIRS } from '../core/level.js';
 
-const { LAYOUT, COLORS, CAR, SHAKE, DRIVE, HOLDER, PARTICLES } = CONFIG;
+const { LAYOUT, COLORS, CAR, SHAKE, DRIVE, HOLDER, PARTICLES, TUNNEL } = CONFIG;
 
 export class Renderer {
   constructor(canvas) {
@@ -14,6 +15,7 @@ export class Renderer {
     this.viewHeight = 0;
     this.layout = null; // positions and sizes, see computeLayout()
     this.shakes = new Map(); // car id -> shake start time (ms)
+    this.spawns = new Map(); // car id -> time (ms) it started sliding out of its tunnel
     // What the holder SHOWS. It lags behind game.holder while cars drive and matches clear.
     // Entry: { car, x, flight, flightPos, clearsOnArrival, clearStart }
     this.holderView = [];
@@ -33,6 +35,7 @@ export class Renderer {
     this.game = game;
     this.palette = palette;
     this.shakes.clear();
+    this.spawns.clear(); // cars already out at the start of a level just stand there
     this.holderView = [];
     this.particles = [];
     this.returning = [];
@@ -92,6 +95,13 @@ export class Renderer {
       ? { cells: event.path }
       : { from: this.waitingCenter(event.fromWaiting, this.game.waiting.length + 1) };
     this.addTrip(car, flight, event.matched ? event.matched.carIds : null);
+    this.onSpawned(event.spawned);
+  }
+
+  // Cars that just came out of a tunnel slide from the tunnel into the cell in front of it.
+  onSpawned(carIds) {
+    const now = performance.now();
+    for (const id of carIds) this.spawns.set(id, now);
   }
 
   // A magnet result: every pulled car flies straight from where it was to its holder slot.
@@ -100,12 +110,17 @@ export class Renderer {
     const { cell, lotX, lotY } = this.layout;
     result.pulled.forEach((pulled, i) => {
       const car = this.game.cars[pulled.carId];
-      const from = pulled.from.waitingIndex !== undefined
-        ? this.waitingCenter(pulled.from.waitingIndex, result.waitingBefore)
-        : { x: lotX + (pulled.from.col + 0.5) * cell, y: lotY + (pulled.from.row + 0.5) * cell, size: cell };
+      let from;
+      if (pulled.from.waitingIndex !== undefined) {
+        from = this.waitingCenter(pulled.from.waitingIndex, result.waitingBefore);
+      } else {
+        const place = pulled.from.tunnel !== undefined ? this.game.tunnels[pulled.from.tunnel] : pulled.from;
+        from = { x: lotX + (place.col + 0.5) * cell, y: lotY + (place.row + 0.5) * cell, size: cell };
+      }
       const isLast = i === result.pulled.length - 1;
       this.addTrip(car, { from }, isLast && result.matched ? result.matched.carIds : null);
     });
+    this.onSpawned(result.spawned);
   }
 
   addTrip(car, flight, clearsOnArrival) {
@@ -208,7 +223,7 @@ export class Renderer {
 
   // True while any car is driving, a match is still popping or particles are flying.
   isBusy() {
-    return this.particles.length > 0 || this.returning.length > 0 || this.holderView.some(
+    return this.particles.length > 0 || this.returning.length > 0 || this.spawns.size > 0 || this.holderView.some(
       (entry) => entry.flight || entry.clearsOnArrival || entry.clearStart !== null,
     );
   }
@@ -510,12 +525,61 @@ export class Renderer {
       }
     }
 
+    for (const tunnel of this.game.tunnels) this.drawTunnel(tunnel);
+    // A car pulled away (magnet) or sent back into its tunnel (undo) mid-slide stops sliding.
+    for (const id of this.spawns.keys()) if (this.game.cars[id].location !== 'lot') this.spawns.delete(id);
+
     for (const car of this.game.lotCars()) {
       if (this.isReturning(car)) continue; // still on its way back (undo): drawn by drawDrivingCars()
-      const x = lotX + car.col * cell + this.shakeOffset(car.id, now);
-      const y = lotY + car.row * cell;
+      const slide = this.spawnOffset(car, now); // 0 once the car is fully out of its tunnel
+      const x = lotX + (car.col - slide.dc) * cell + this.shakeOffset(car.id, now);
+      const y = lotY + (car.row - slide.dr) * cell;
       this.drawCar(car, x, y, cell);
     }
+  }
+
+  // A tunnel: a block with a dark opening on the side it faces and the number of cars inside.
+  drawTunnel(tunnel) {
+    const { cell, lotX, lotY } = this.layout;
+    const inset = cell * CAR.INSET;
+    const x = lotX + tunnel.col * cell + inset;
+    const y = lotY + tunnel.row * cell + inset;
+    const size = cell - 2 * inset;
+    this.fillRoundRect(x, y, size, size, size * CAR.CORNER_RADIUS, COLORS.TUNNEL);
+
+    // Opening: a dark strip along the side that faces tunnel.dir.
+    const depth = size * TUNNEL.MOUTH;
+    const side = size * CAR.INSET;
+    const mouth = {
+      up: [x + side, y, size - 2 * side, depth],
+      down: [x + side, y + size - depth, size - 2 * side, depth],
+      left: [x, y + side, depth, size - 2 * side],
+      right: [x + size - depth, y + side, depth, size - 2 * side],
+    }[tunnel.dir];
+    this.fillRoundRect(...mouth, depth / 2, COLORS.TUNNEL_MOUTH);
+
+    // Number of cars still inside, shifted away from the opening.
+    const step = TUNNEL_DIRS[tunnel.dir];
+    const ctx = this.ctx;
+    ctx.fillStyle = COLORS.TUNNEL_TEXT;
+    ctx.font = `bold ${Math.round(size * TUNNEL.NUMBER_SIZE)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(tunnel.queue.length), x + size / 2 - step.dc * depth / 2, y + size / 2 - step.dr * depth / 2);
+  }
+
+  // How far (in cells, toward the tunnel) a car that is still sliding out is drawn from its cell.
+  spawnOffset(car, now) {
+    const start = this.spawns.get(car.id);
+    if (start === undefined) return { dc: 0, dr: 0 };
+    const progress = (now - start) / TUNNEL.SPAWN_MS;
+    if (progress >= 1) {
+      this.spawns.delete(car.id);
+      return { dc: 0, dr: 0 };
+    }
+    const step = TUNNEL_DIRS[this.game.tunnels[car.tunnel].dir];
+    const left = 1 - easeOutQuad(progress);
+    return { dc: step.dc * left, dr: step.dr * left };
   }
 
   drawHolder(now) {

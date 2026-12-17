@@ -1,6 +1,7 @@
 // Grid occupancy + exit path finding (BFS). Pure: no DOM, no timing.
 
 export const WALL = 'wall';
+export const TUNNEL = 'tunnel'; // blocks like a wall; cars come out of it (see Game.spawnFromTunnels)
 
 // Neighbor order for the BFS: up, right, down, left.
 const STEPS = [
@@ -23,10 +24,12 @@ export class Board {
     this.width = level.width;
     this.height = level.height;
     this.exits = level.exits; // [{ side, index, col, row }]
-    // cells[row][col] = null (empty) | WALL | car id (number)
+    // cells[row][col] = null (empty) | WALL | TUNNEL | car id (number)
     this.cells = Array.from({ length: this.height }, () => Array(this.width).fill(null));
     for (const wall of level.walls) this.cells[wall.row][wall.col] = WALL;
-    for (const car of level.cars) this.cells[car.row][car.col] = car.id;
+    for (const tunnel of level.tunnels ?? []) this.cells[tunnel.row][tunnel.col] = TUNNEL;
+    // Tunnel cars are not on the board yet: they come out one by one.
+    for (const car of level.cars) if (car.tunnel == null) this.cells[car.row][car.col] = car.id;
     // gate cell key -> exit (a corner cell keeps its first gate)
     this.gates = new Map();
     for (const exit of this.exits) {

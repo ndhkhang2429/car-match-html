@@ -9,9 +9,12 @@
   "grid": [
     "#.###.#",
     "#FEfDE#",
-    "AB#A#BA",
+    "AB@G#BA",
     "CaA.AcD",
-    "ED#B#CF",
+    "GD#B#CF",
     "###.###"
+  ],
+  "tunnels": [
+    { "col": 2, "row": 2, "dir": "up", "cars": "EGA" }
   ]
 }

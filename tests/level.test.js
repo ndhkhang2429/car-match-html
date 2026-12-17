@@ -19,7 +19,7 @@ test('valid level: defaults, gate cells and car list', () => {
   assert.equal(level.height, 3);
   assert.deepEqual(level.walls, [{ col: 1, row: 1 }]);
   assert.equal(level.cars.length, 6);
-  assert.deepEqual(level.cars[2], { id: 2, color: 'A', col: 2, row: 0, hidden: true });
+  assert.deepEqual(level.cars[2], { id: 2, color: 'A', col: 2, row: 0, hidden: true, tunnel: null });
 });
 
 test('invalid level: one error lists every problem', () => {
@@ -64,7 +64,7 @@ test('invalid exits: missing, on a wall, listed twice', () => {
 
 test('invalid level: missing grid and no cars', () => {
   assert.throws(() => parseLevel({ name: 'x' }, TEST_PALETTE), /"grid" must be a non-empty array/);
-  assert.throws(() => makeLevel(['..#']), /"grid" has no cars/);
+  assert.throws(() => makeLevel(['..#']), /the level has no cars/);
   assert.throws(() => parseLevel(null, TEST_PALETTE), /expected a JSON object/);
 });
 

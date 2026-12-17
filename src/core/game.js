@@ -12,20 +12,24 @@ export class Game {
     this.board = new Board(level);
     this.holderSize = level.holderSize;
     // Own copies, so playing never changes the parsed level (a restart can reuse it).
-    // location: 'lot' -> 'holder' -> 'cleared', and 'holder' <-> 'waiting' with the eject booster
-    this.cars = level.cars.map((car) => ({ ...car, location: 'lot' }));
+    // location: ('tunnel' ->) 'lot' -> 'holder' -> 'cleared', and 'holder' <-> 'waiting' (eject booster)
+    this.cars = level.cars.map((car) => ({ ...car, location: car.tunnel == null ? 'lot' : 'tunnel' }));
+    // Rule 12: each tunnel's cars still inside, in the order they come out.
+    this.tunnels = (level.tunnels ?? []).map((tunnel) => ({ ...tunnel, queue: [...tunnel.carIds] }));
     this.holder = []; // cars in the holder, left to right
     this.waiting = []; // cars pushed out of the holder by the eject booster, left to right
     this.history = []; // snapshots taken before each car move, for the undo booster
     this.state = 'playing'; // 'playing' | 'won' | 'lost'
     this.loseReason = null; // null | 'holderFull' | 'noMoves'
     this.extraSlotsUsed = false; // addHolderSlots() works once per game
+    this.spawnFromTunnels(); // a tunnel facing an empty cell sends its first car out at once
     this.revealHiddenCars(); // hidden cars that can already leave are shown from the start
   }
 
   /**
    * Player taps the cell (col,row). Returns an event:
-   * { type: 'moved'|'blocked'|'empty'|'ignored', carId, path, slot, matched, revealed, state, loseReason }
+   * { type: 'moved'|'blocked'|'empty'|'ignored', carId, path, slot, matched, revealed, spawned, state, loseReason }
+   * spawned = ids of cars that just came out of a tunnel (into the cell the moved car left).
    */
   tap(col, row) {
     if (this.state !== 'playing') return this.makeEvent('ignored');
@@ -53,15 +57,31 @@ export class Game {
     return this.parkInHolder(car, { fromWaiting: index });
   }
 
-  // Shared end of a car move: into the holder, clear a triple, reveal hidden cars, win/lose.
+  // Shared end of a car move: into the holder, clear a triple, tunnel cars come out,
+  // reveal hidden cars, win/lose.
   parkInHolder(car, fields) {
     car.location = 'holder';
     const slot = this.insertIntoHolder(car);
     this.history[this.history.length - 1].move.slot = slot; // undo drives back from this slot
     const matched = this.clearMatch(car.color);
+    const spawned = this.spawnFromTunnels();
     const revealed = this.revealHiddenCars();
     this.updateState();
-    return this.makeEvent('moved', { carId: car.id, slot, matched, revealed, ...fields });
+    return this.makeEvent('moved', { carId: car.id, slot, matched, spawned, revealed, ...fields });
+  }
+
+  // Rule 12: a tunnel whose front cell is empty sends its next car out into that cell.
+  // Returns the ids of the cars that came out.
+  spawnFromTunnels() {
+    const spawned = [];
+    for (const tunnel of this.tunnels) {
+      if (tunnel.queue.length === 0 || !this.board.isEmpty(tunnel.front.col, tunnel.front.row)) continue;
+      const car = this.cars[tunnel.queue.shift()];
+      car.location = 'lot';
+      this.board.placeCar(car.col, car.row, car.id);
+      spawned.push(car.id);
+    }
+    return spawned;
   }
 
   // Rule 3: right after the last car of the same color, else at the end. Returns the slot index.
@@ -100,8 +120,9 @@ export class Game {
   }
 
   // Rules 5 and 6 (cars in the waiting row still count: they can always be tapped).
+  // Tunnel cars count as cars still in the lot.
   updateState() {
-    if (this.lotCars().length === 0 && this.holder.length === 0 && this.waiting.length === 0) {
+    if (this.parkedCars().length === 0 && this.holder.length === 0 && this.waiting.length === 0) {
       this.state = 'won';
     } else if (this.holder.length >= this.holderSize) {
       this.lose('holderFull');
@@ -153,6 +174,7 @@ export class Game {
     });
     this.holder = snap.holder.map((id) => this.cars[id]);
     this.waiting = snap.waiting.map((id) => this.cars[id]);
+    this.tunnels.forEach((tunnel, i) => { tunnel.queue = [...snap.tunnels[i]]; });
     return snap.move;
   }
 
@@ -164,6 +186,7 @@ export class Game {
       cars: this.cars.map((car) => ({ location: car.location })),
       holder: this.holder.map((car) => car.id),
       waiting: this.waiting.map((car) => car.id),
+      tunnels: this.tunnels.map((tunnel) => [...tunnel.queue]),
     });
   }
 
@@ -189,7 +212,7 @@ export class Game {
 
   // Magnet: takes the color with the most cars in the holder (first one on a tie) and pulls the
   // missing cars of that color from the waiting row, then from the lot - even blocked or hidden
-  // ones - so the triple completes and clears.
+  // ones - then from inside the tunnels, so the triple completes and clears.
   canMagnet() {
     return this.state === 'playing' && this.holder.length > 0;
   }
@@ -201,28 +224,38 @@ export class Game {
     const sources = [
       ...this.waiting.filter((car) => car.color === color),
       ...this.lotCars().filter((car) => car.color === color),
+      ...this.cars.filter((car) => car.location === 'tunnel' && car.color === color),
     ].slice(0, need);
 
     // Where each car came from, so the renderer can fly it from there.
     const waitingBefore = this.waiting.length; // waiting-row positions below are counted in this row
-    const pulled = sources.map((car) => ({
-      carId: car.id,
-      from: car.location === 'waiting'
-        ? { waitingIndex: this.waiting.indexOf(car) }
-        : { col: car.col, row: car.row },
-    }));
+    const pulled = sources.map((car) => ({ carId: car.id, from: this.whereIs(car) }));
     for (const car of sources) {
-      if (car.location === 'waiting') this.waiting.splice(this.waiting.indexOf(car), 1);
-      else this.board.removeCar(car.col, car.row);
+      if (car.location === 'waiting') {
+        this.waiting.splice(this.waiting.indexOf(car), 1);
+      } else if (car.location === 'tunnel') {
+        const queue = this.tunnels[car.tunnel].queue;
+        queue.splice(queue.indexOf(car.id), 1);
+      } else {
+        this.board.removeCar(car.col, car.row);
+      }
       car.hidden = false;
       car.location = 'holder';
       this.insertIntoHolder(car);
     }
     const matched = this.clearMatch(color);
+    const spawned = this.spawnFromTunnels();
     const revealed = this.revealHiddenCars();
     this.updateState();
     this.clearHistory();
-    return { color, pulled, waitingBefore, matched, revealed, state: this.state, loseReason: this.loseReason };
+    return { color, pulled, waitingBefore, matched, spawned, revealed, state: this.state, loseReason: this.loseReason };
+  }
+
+  // Where a car is, for the renderer: { waitingIndex } | { tunnel } | { col, row } (in the lot).
+  whereIs(car) {
+    if (car.location === 'waiting') return { waitingIndex: this.waiting.indexOf(car) };
+    if (car.location === 'tunnel') return { tunnel: car.tunnel };
+    return { col: car.col, row: car.row };
   }
 
   mostCommonHolderColor() {
@@ -269,6 +302,11 @@ export class Game {
     return this.cars.filter((car) => car.location === 'lot');
   }
 
+  // Cars still to drive out: in the lot or still inside a tunnel.
+  parkedCars() {
+    return this.cars.filter((car) => car.location === 'lot' || car.location === 'tunnel');
+  }
+
   // Every event has every field, so the renderer never has to check for missing ones.
   makeEvent(type, fields = {}) {
     return {
@@ -279,6 +317,7 @@ export class Game {
       slot: null,
       matched: null,
       revealed: [],
+      spawned: [],
       ...fields,
       state: this.state,
       loseReason: this.loseReason,

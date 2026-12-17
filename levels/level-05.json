@@ -11,8 +11,11 @@
     "##CaD##",
     "#CE#AC#",
     "#gBABe#",
-    ".DE#GF.",
+    ".DE@GF.",
     "#BgAfA#",
-    "##DFA##"
+    "##DHH##"
+  ],
+  "tunnels": [
+    { "col": 3, "row": 4, "dir": "down", "cars": "FhA" }
   ]
 }

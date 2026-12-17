@@ -56,13 +56,16 @@ Level format: see `levels/level-01.json` and the "Architecture" section of `CLAU
 
 Difficulty is measured by `npm run check` (1000 simulated games per player type, fixed seed):
 
-| # | Name         | Cars | Colors | Hidden | Min holder | Random win | Greedy win |
-|---|--------------|------|--------|--------|------------|------------|------------|
-| 1 | First Drive  | 9    | 3      | 0      | 6          | 100%       | 100%       |
-| 2 | Side Streets | 12   | 4      | 1      | 4          | 45%        | 87%        |
-| 3 | Two Ways Out | 15   | 5      | 1      | 5          | 8%         | 61%        |
-| 4 | Busy Lot     | 21   | 6      | 3      | 4          | 1%         | 36%        |
-| 5 | Gridlock     | 24   | 7      | 5      | 5          | 0%         | 14%        |
+| # | Name         | Cars | Colors | Hidden | Tunnel cars | Min holder | Random win | Greedy win |
+|---|--------------|------|--------|--------|-------------|------------|------------|------------|
+| 1 | First Drive  | 9    | 3      | 0      | 0           | 6          | 100%       | 100%       |
+| 2 | The Tunnel   | 15   | 5      | 0      | 4           | 4          | 22%        | 81%        |
+| 3 | Two Ways Out | 15   | 5      | 1      | 0           | 5          | 8%         | 61%        |
+| 4 | Busy Lot     | 24   | 7      | 3      | 3           | 4          | 1%         | 35%        |
+| 5 | Gridlock     | 27   | 8      | 6      | 3           | 5          | 0%         | 11%        |
+
+Each level adds one idea: level 1 teaches the tap, level 2 adds a tunnel, level 3 hidden cars ("?"),
+levels 4 and 5 mix both (in level 5 a tunnel even holds a hidden car).
 
 "Greedy" completes a triple whenever it can, otherwise taps a random movable car.
 "Min holder" is the smallest holder size that still allows a win with perfect play.

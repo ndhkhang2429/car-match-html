@@ -35,6 +35,9 @@ export const CONFIG = {
     HIDDEN_CAR: '#7f8c8d',
     SYMBOL: 'rgba(0, 0, 0, 0.45)',
     HIDDEN_TEXT: '#ffffff',
+    TUNNEL: '#b5835a', // brown: must not look like any car color
+    TUNNEL_MOUTH: '#2b1d12',
+    TUNNEL_TEXT: '#ffffff',
   },
 
   // Car and tile shapes, as fractions of the cell (or slot) size.
@@ -43,6 +46,12 @@ export const CONFIG = {
     CORNER_RADIUS: 0.22,
     SYMBOL_SIZE: 0.5,
     TILE_INSET: 0.04, // gap between floor tiles
+  },
+  // Tunnels (rule 12), as fractions of the cell size.
+  TUNNEL: {
+    MOUTH: 0.3, // depth of the dark opening on the side the cars come out
+    NUMBER_SIZE: 0.42,
+    SPAWN_MS: 220, // a car sliding out of its tunnel
   },
   ROAD_DASH: [10, 8], // dashed center line: dash length, gap length
   ROAD_LINE_WIDTH: 2,

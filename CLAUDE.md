@@ -45,7 +45,12 @@
       sends it back into the holder. Win needs the waiting row empty too; "no car can move" is
       not a loss while cars wait.
     - Magnet: the color with the most cars in the holder; its missing cars come from the waiting
-      row, then the lot (even blocked or hidden), and the triple clears.
+      row, then the lot (even blocked or hidden), then inside tunnels, and the triple clears.
+12. Tunnels: a tunnel fills one cell and blocks like a wall (also once empty). It opens to one side
+    ("dir") and holds a queue of cars; its number = cars still inside, their colors are not shown.
+    Whenever the cell in front of it is empty, the next car comes out into that cell (also at the
+    start of a level). Tunnel cars count for rule 8 and for the win (lot = lot + tunnels).
+    Undo sends a car that came out back into its tunnel. Shuffle only recolors cars in the lot.
 
 ## Tech constraints
 - Plain HTML + CSS + JavaScript ES modules + Canvas 2D. No frameworks, no bundler, no build step,
@@ -79,9 +84,11 @@ tests/                 node:test unit tests for src/core
 - Dependency direction: `core` <- `render`/`ui`/`audio` <- `main`. `core` never imports from the others.
 - `Game.tap()` updates the logical state instantly and returns an event object; the renderer animates it.
   Logic never waits for animations.
-- Level format: see `levels/level-01.json`. Fields: `name`, `grid`, `exits`, optional `holderSize` (default 7).
+- Level format: see `levels/level-01.json`. Fields: `name`, `grid`, `exits`, optional `holderSize` (default 7),
+  optional `tunnels`: `[{ "col": 2, "row": 3, "dir": "up", "cars": "EDEE" }]` (dir: up/right/down/left,
+  cars in the order they come out, lowercase = comes out hidden); the tunnel cell is `@` in the grid.
   `exits`: `[{ "side": "top", "index": 2 }]`, index = column for top/bottom, row for left/right.
-  Legend: `.` empty, `#` wall (also shapes the lot), `A-Z` car color key, `a-z` hidden car.
+  Legend: `.` empty, `#` wall (also shapes the lot), `@` tunnel, `A-Z` car color key, `a-z` hidden car.
   Palette in `levels/index.json`: key -> { name, fill, symbol } (symbol helps color-blind players).
 
 ## Working rules

@@ -3,17 +3,28 @@
 import { CONFIG } from '../config.js';
 
 export const SIDES = ['top', 'right', 'bottom', 'left'];
+// Direction a tunnel opens to -> the step from the tunnel cell to the cell in front of it.
+export const TUNNEL_DIRS = {
+  up: { dc: 0, dr: -1 },
+  right: { dc: 1, dr: 0 },
+  down: { dc: 0, dr: 1 },
+  left: { dc: -1, dr: 0 },
+};
 
 const EMPTY = '.';
 const WALL = '#';
+const TUNNEL = '@';
 
 /**
  * @param {object} json     raw level data (one levels/level-XX.json file)
  * @param {object} palette  color key -> { name, fill, symbol } (from levels/index.json)
- * @returns {{ name, holderSize, exits, width, height, walls, cars }}
- *   exits: [{ side, index, col, row }]  (col,row = the gate cell on the border)
- *   walls: [{ col, row }]
- *   cars:  [{ id, color, col, row, hidden }]  (id = index in this array)
+ * @returns {{ name, holderSize, exits, width, height, walls, tunnels, cars }}
+ *   exits:   [{ side, index, col, row }]  (col,row = the gate cell on the border)
+ *   walls:   [{ col, row }]
+ *   tunnels: [{ col, row, dir, front: { col, row }, carIds }]  carIds in the order they come out
+ *   cars:    [{ id, color, col, row, hidden, tunnel }]  (id = index in this array)
+ *            A tunnel car has col,row = the cell in front of its tunnel (where it comes out)
+ *            and tunnel = the tunnel's index; a car parked in the lot has tunnel = null.
  */
 export function parseLevel(json, palette) {
   if (!json || typeof json !== 'object' || Array.isArray(json)) {
@@ -30,13 +41,95 @@ export function parseLevel(json, palette) {
     problems.push(`"holderSize" must be an integer >= ${CONFIG.MATCH_COUNT}.`);
   }
 
-  const { width, height, walls, cars } = parseGrid(json.grid, palette, problems);
+  const { width, height, walls, tunnelCells, cars } = parseGrid(json.grid, palette, problems);
   const exits = parseExits(json.exits, json.grid, width, height, problems);
+  const tunnels = parseTunnels(json.tunnels, json.grid, tunnelCells, palette, cars, problems);
+  if (cars.length === 0) problems.push('the level has no cars.');
+  checkColorCounts(cars, problems);
 
   if (problems.length > 0) {
     throw new Error(`Invalid level "${name ?? '?'}":\n- ${problems.join('\n- ')}`);
   }
-  return { name, holderSize, exits, width, height, walls, cars };
+  return { name, holderSize, exits, width, height, walls, tunnels, cars };
+}
+
+/**
+ * Tunnels: an "@" cell in the grid plus one entry in "tunnels" that says where it opens and
+ * which cars wait inside, in the order they come out:
+ *   [{ "col": 2, "row": 1, "dir": "down", "cars": "ABb" }]   (lowercase = comes out hidden)
+ * The tunnel cars are appended to `cars`.
+ */
+function parseTunnels(rawTunnels, grid, tunnelCells, palette, cars, problems) {
+  const list = rawTunnels ?? [];
+  if (!Array.isArray(list)) {
+    problems.push('"tunnels" must be an array like [{ "col": 0, "row": 0, "dir": "down", "cars": "AB" }].');
+    return [];
+  }
+
+  const tunnels = [];
+  const listed = new Set();
+  list.forEach((raw, i) => {
+    const label = `tunnel ${i}`;
+    if (!raw || typeof raw !== 'object') {
+      problems.push(`${label} must be an object like { "col": 0, "row": 0, "dir": "down", "cars": "AB" }.`);
+      return;
+    }
+    const { col, row, dir } = raw;
+    if (grid?.[row]?.[col] !== TUNNEL) {
+      problems.push(`${label}: grid row ${row} col ${col} must be "${TUNNEL}".`);
+      return;
+    }
+    if (listed.has(`${col},${row}`)) {
+      problems.push(`${label}: the tunnel at row ${row} col ${col} is listed twice.`);
+      return;
+    }
+    listed.add(`${col},${row}`);
+
+    const step = TUNNEL_DIRS[dir];
+    if (!step) {
+      problems.push(`${label}: unknown dir "${dir}" (use ${Object.keys(TUNNEL_DIRS).join(', ')}).`);
+      return;
+    }
+    const front = { col: col + step.dc, row: row + step.dr };
+    const frontCell = grid[front.row]?.[front.col];
+    if (frontCell === undefined) problems.push(`${label} opens to outside the grid.`);
+    else if (frontCell === WALL || frontCell === TUNNEL) problems.push(`${label} opens onto a wall or tunnel.`);
+
+    if (typeof raw.cars !== 'string' || raw.cars.length === 0) {
+      problems.push(`${label}: "cars" must be a non-empty string of color keys, like "ABa".`);
+      return;
+    }
+    const carIds = [];
+    for (const ch of raw.cars) {
+      const color = ch.toUpperCase();
+      if (!/^[A-Z]$/.test(color) || !palette?.[color]) {
+        problems.push(`${label}: color "${ch}" is not in the palette.`);
+        continue;
+      }
+      const id = cars.length;
+      cars.push({ id, color, col: front.col, row: front.row, hidden: ch !== color, tunnel: tunnels.length });
+      carIds.push(id);
+    }
+    tunnels.push({ col, row, dir, front, carIds });
+  });
+
+  for (const cell of tunnelCells) {
+    if (!listed.has(`${cell.col},${cell.row}`)) {
+      problems.push(`grid row ${cell.row} col ${cell.col} is a tunnel "${TUNNEL}" but is not listed in "tunnels".`);
+    }
+  }
+  return tunnels;
+}
+
+// Rule 8: every color count (lot cars and tunnel cars together) is a multiple of MATCH_COUNT.
+function checkColorCounts(cars, problems) {
+  const counts = {};
+  for (const car of cars) counts[car.color] = (counts[car.color] || 0) + 1;
+  for (const [color, count] of Object.entries(counts)) {
+    if (count % CONFIG.MATCH_COUNT !== 0) {
+      problems.push(`color "${color}" has ${count} cars, must be a multiple of ${CONFIG.MATCH_COUNT}.`);
+    }
+  }
 }
 
 /**
@@ -71,7 +164,8 @@ function parseExits(rawExits, grid, width, height, problems) {
 
     const cell = gateCell(side, index, width, height);
     const label = `exit ${i} (${side} ${index})`;
-    if (grid[cell.row]?.[cell.col] === WALL) problems.push(`${label} is on a wall.`);
+    const gateChar = grid[cell.row]?.[cell.col];
+    if (gateChar === WALL || gateChar === TUNNEL) problems.push(`${label} is on a wall or tunnel.`);
     if (seen.has(`${side} ${index}`)) problems.push(`${label} is listed twice.`);
     seen.add(`${side} ${index}`);
     exits.push({ side, index, col: cell.col, row: cell.row });
@@ -89,7 +183,7 @@ function gateCell(side, index, width, height) {
 
 // Reads the grid strings. Pushes problems into the given array instead of throwing.
 function parseGrid(grid, palette, problems) {
-  const result = { width: 0, height: 0, walls: [], cars: [] };
+  const result = { width: 0, height: 0, walls: [], tunnelCells: [], cars: [] };
 
   if (!Array.isArray(grid) || grid.length === 0 || !grid.every((line) => typeof line === 'string')) {
     problems.push('"grid" must be a non-empty array of strings (one string per row).');
@@ -100,7 +194,6 @@ function parseGrid(grid, palette, problems) {
   result.width = grid[0].length;
   if (result.width === 0) problems.push('"grid" rows must not be empty.');
 
-  const counts = {}; // color key -> number of cars
   grid.forEach((line, row) => {
     if (line.length !== result.width) {
       problems.push(`grid row ${row} has ${line.length} cells, expected ${result.width}.`);
@@ -109,6 +202,10 @@ function parseGrid(grid, palette, problems) {
       if (ch === EMPTY) return;
       if (ch === WALL) {
         result.walls.push({ col, row });
+        return;
+      }
+      if (ch === TUNNEL) {
+        result.tunnelCells.push({ col, row });
         return;
       }
       const color = ch.toUpperCase();
@@ -120,16 +217,9 @@ function parseGrid(grid, palette, problems) {
         problems.push(`grid row ${row} col ${col}: color "${color}" is not in the palette.`);
         return;
       }
-      result.cars.push({ id: result.cars.length, color, col, row, hidden: ch !== color });
-      counts[color] = (counts[color] || 0) + 1;
+      result.cars.push({ id: result.cars.length, color, col, row, hidden: ch !== color, tunnel: null });
     });
   });
 
-  if (result.cars.length === 0) problems.push('"grid" has no cars.');
-  for (const [color, count] of Object.entries(counts)) {
-    if (count % CONFIG.MATCH_COUNT !== 0) {
-      problems.push(`color "${color}" has ${count} cars, must be a multiple of ${CONFIG.MATCH_COUNT}.`);
-    }
-  }
   return result;
 }

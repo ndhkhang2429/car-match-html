@@ -1,5 +1,5 @@
 {
-  "name": "Side Streets",
+  "name": "The Tunnel",
   "holderSize": 7,
   "exits": [
     { "side": "top", "index": 2 },
@@ -9,7 +9,10 @@
   "grid": [
     "#C.D#",
     "#BAC#",
-    "AB#DB",
-    "#AdC#"
+    "AB.DB",
+    "#A@C#"
+  ],
+  "tunnels": [
+    { "col": 2, "row": 3, "dir": "up", "cars": "EDEE" }
   ]
 }

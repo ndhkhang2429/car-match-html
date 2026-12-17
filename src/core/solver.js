@@ -13,6 +13,8 @@ const MATCH = CONFIG.MATCH_COUNT;
  * (cars of each color that left) mod 3 - it depends only on WHICH cars have left.
  * So a state = the set of cars still parked, and a state that failed once fails every time:
  * it goes into the `failed` memo and is never searched again.
+ * Tunnels do not break this: their cars come out in a fixed order, always into the same cell,
+ * so the set of cars still parked also tells which tunnel car stands in front of each tunnel.
  *
  * @returns {{ solvable: boolean|null, solution: {carId, col, row}[]|null, states: number }}
  *   solvable = null when the search budget ran out before an answer.
@@ -24,6 +26,7 @@ export function solve(level, { capacity = level.holderSize, maxStates = CONFIG.S
     left: level.cars.map(() => true), // every car still has to be tapped
     waiting: new Set(), // no waiting row at the start of a level
     holderColors: [],
+    tunnels: (level.tunnels ?? []).map((tunnel) => ({ front: tunnel.front, queue: tunnel.carIds })),
     capacity,
     maxStates,
   });
@@ -39,15 +42,16 @@ export function solveGame(game, { maxStates = CONFIG.SOLVER_MAX_STATES } = {}) {
   return search({
     board,
     cars: game.cars,
-    left: game.cars.map((car) => car.location === 'lot' || car.location === 'waiting'),
+    left: game.cars.map((car) => ['lot', 'waiting', 'tunnel'].includes(car.location)),
     waiting: new Set(game.waiting.map((car) => car.id)), // tappable at any time, not on the board
     holderColors: game.holder.map((car) => car.color),
+    tunnels: game.tunnels.map((tunnel) => ({ front: tunnel.front, queue: tunnel.queue })), // cars still inside
     capacity: game.holderSize,
     maxStates,
   });
 }
 
-function search({ board, cars, left, waiting, holderColors, capacity, maxStates }) {
+function search({ board, cars, left, waiting, holderColors, tunnels, capacity, maxStates }) {
   const colors = [...new Set(cars.map((car) => car.color))];
   const colorOf = cars.map((car) => colors.indexOf(car.color));
   const inHolder = colors.map((color) => holderColors.filter((c) => c === color).length); // < MATCH each
@@ -58,6 +62,24 @@ function search({ board, cars, left, waiting, holderColors, capacity, maxStates 
   let outOfBudget = false;
 
   const completesTriple = (id) => (inHolder[colorOf[id]] === MATCH - 1 ? 1 : 0);
+
+  // Tunnels: front cell -> tunnel index, and how many of each tunnel's queue are already out.
+  const tunnelAt = new Map(tunnels.map((tunnel, t) => [board.key(tunnel.front), t]));
+  const spawned = tunnels.map(() => 0);
+  // When the front cell of a tunnel is empty, its next car comes out. Returns the tunnel index or -1.
+  const spawnAt = (cell) => {
+    const t = tunnelAt.get(board.key(cell));
+    if (t === undefined || spawned[t] >= tunnels[t].queue.length || !board.isEmpty(cell.col, cell.row)) return -1;
+    const id = tunnels[t].queue[spawned[t]++];
+    board.placeCar(cell.col, cell.row, id);
+    return t;
+  };
+  const unspawn = (t) => {
+    const { front } = tunnels[t];
+    board.removeCar(front.col, front.row);
+    spawned[t]--;
+  };
+  for (const tunnel of tunnels) spawnAt(tunnel.front); // like the Game does at the start
 
   function step(carsLeft) {
     if (carsLeft === 0) return true;
@@ -81,7 +103,11 @@ function search({ board, cars, left, waiting, holderColors, capacity, maxStates 
 
       const car = cars[id];
       const onBoard = !waiting.has(id);
-      if (onBoard) board.removeCar(car.col, car.row);
+      let spawnedFrom = -1;
+      if (onBoard) {
+        board.removeCar(car.col, car.row);
+        spawnedFrom = spawnAt(car); // a tunnel car may come out into the freed cell
+      }
       left[id] = false;
       inHolder[color] = after;
       holderSize = newSize;
@@ -94,6 +120,7 @@ function search({ board, cars, left, waiting, holderColors, capacity, maxStates 
       holderSize = before.size;
       inHolder[color] = before.count;
       left[id] = true;
+      if (spawnedFrom !== -1) unspawn(spawnedFrom);
       if (onBoard) board.placeCar(car.col, car.row, id);
       if (outOfBudget) return false;
     }

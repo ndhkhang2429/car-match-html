@@ -138,7 +138,7 @@ function confirmIfPlaying(leave) {
 
 // The level is open but no car has left the lot yet.
 function untouched() {
-  return game !== null && game.state === 'playing' && game.lotCars().length === game.cars.length;
+  return game !== null && game.state === 'playing' && game.parkedCars().length === game.cars.length;
 }
 
 // Leaving before the first move is free: the heart taken at the start comes back.
@@ -148,7 +148,7 @@ function leaveAttempt() {
 
 // HUD counts and booster buttons both follow the game state.
 function updateHud() {
-  ui.updateHud(game.lotCars().length, game.holder.length, game.holderSize);
+  ui.updateHud(game.parkedCars().length, game.holder.length, game.holderSize);
   updateBoosterBar();
 }
 

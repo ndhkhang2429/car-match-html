@@ -16,7 +16,7 @@ export function makeLevel(grid, extra = {}) {
 }
 
 function topRowGates(grid) {
-  return [...grid[0]].flatMap((ch, index) => (ch === '#' ? [] : [{ side: 'top', index }]));
+  return [...grid[0]].flatMap((ch, index) => (ch === '#' || ch === '@' ? [] : [{ side: 'top', index }]));
 }
 
 export const gate = (side, index) => ({ side, index });

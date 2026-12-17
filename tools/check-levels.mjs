@@ -34,6 +34,7 @@ function analyse(level) {
       colors: new Set(level.cars.map((car) => car.color)).size,
       walls: level.walls.length,
       hidden: level.cars.filter((car) => car.hidden).length,
+      'tunnel cars': level.cars.filter((car) => car.tunnel !== null).length,
       holder: level.holderSize,
       solvable,
       'min holder': minimumPeak(level) ?? '?',
