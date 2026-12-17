@@ -8,7 +8,7 @@
 | Vẽ + hoạt cảnh xe | Claude Code | Renderer canvas; bản đầu cho xe nhảy thẳng lên holder | Không giống game gốc: tôi yêu cầu xe chạy theo đường ra cổng rồi vào ô holder như vào chỗ đỗ. |
 | Màn hình UI | Claude Code | Menu, chọn màn có khoá, HUD, panel thắng/thua/lỗi | — |
 | Solver + 5 màn | Claude Code | Solver DFS có nhớ trạng thái, `npm run check`, chỉnh 5 màn theo tỉ lệ thắng mô phỏng (100→14%) | — |
-| Hiệu ứng + âm thanh | Claude Code | Xe chạy ease-out, nổ bộ ba có hạt, âm thanh WebAudio, nút tắt tiếng, rung | — |
+| Hiệu ứng + âm thanh | Claude Code | Xe chạy ease-out, nổ bộ ba có hạt, âm thanh WebAudio, nút tắt tiếng, rung | tôi chỉnh lại để người chơi tự điều chỉnh được âm lượng |
 | Review + sửa lỗi | Claude Code | Tự review, tìm 14 lỗi (dev server sập, lộ file, âm thanh iPhone, cảm ứng, HUD máy nhỏ…) và sửa từng lỗi | AI định làm thêm bố cục màn hình ngang; game chỉ chơi dọc nên tôi đổi sang lớp phủ nhắc xoay máy. |
 | Tim | Claude Code | Hàm thuần có test: trừ tim khi vào màn, trả lại khi thắng, hồi 1 tim mỗi 30 phút | Không phải sửa; tôi tự chơi thử để kiểm tra. |
 | Vàng | Claude Code | Thưởng vàng lần thắng đầu, mời +3 ô khi thua vì đầy holder, trả vàng để giữ tim | Không phải sửa; tôi tự chơi thử để kiểm tra. |
@@ -16,3 +16,4 @@
 | Âm lượng | Claude Code | Thanh trượt âm lượng 0–100% (menu + panel Sound từ HUD), master GainNode, lưu cài đặt, nghe thử khi thả tay | — |
 | 4 trợ giúp | Claude Code | Hoàn tác, tráo (solver kiểm tra vẫn thắng được), đẩy 2 xe ra khu chờ, nam châm; túi đồ 2 lượt free rồi mua bằng vàng; test | Hoàn tác làm xe nhảy thẳng về chỗ cũ; tôi yêu cầu xe chạy ngược lại đúng đường lúc đi ra. |
 | Đường hầm | Claude Code | Luật đường hầm (ô `@`, hàng xe chờ, xe ra khi ô trước cửa trống), solver hỗ trợ hầm, vẽ hầm có số, thiết kế lại màn 2–5 | — |
+| Lập kế hoạch 72h | Claude (chat) | Chia buổi, viết CLAUDE.md và prompt mẫu | Sửa luật cổng ra sau khi chơi game gốc |
