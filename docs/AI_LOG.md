@@ -14,4 +14,4 @@
 | Vàng | Claude Code | Thưởng vàng lần thắng đầu, mời +3 ô khi thua vì đầy holder, trả vàng để giữ tim | Không phải sửa; tôi tự chơi thử để kiểm tra. |
 | Nhật ký AI | Claude Code | Ghi nhật ký khoảng 30 dòng, mỗi dòng rất dài | Đề yêu cầu 5–15 dòng theo mẫu; tôi yêu cầu gom lại và viết lại theo đúng mẫu. |
 | Âm lượng | Claude Code | Thanh trượt âm lượng 0–100% (menu + panel Sound từ HUD), master GainNode, lưu cài đặt, nghe thử khi thả tay | — |
-| 4 trợ giúp | Claude Code | Hoàn tác, tráo (solver kiểm tra vẫn thắng được), đẩy 2 xe ra khu chờ, nam châm; túi đồ 2 lượt free rồi mua bằng vàng; 16 test | — |
+| 4 trợ giúp | Claude Code | Hoàn tác, tráo (solver kiểm tra vẫn thắng được), đẩy 2 xe ra khu chờ, nam châm; túi đồ 2 lượt free rồi mua bằng vàng; test | Hoàn tác làm xe nhảy thẳng về chỗ cũ; tôi yêu cầu xe chạy ngược lại đúng đường lúc đi ra. |

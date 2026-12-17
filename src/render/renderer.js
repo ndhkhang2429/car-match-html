@@ -18,6 +18,9 @@ export class Renderer {
     // Entry: { car, x, flight, flightPos, clearsOnArrival, clearStart }
     this.holderView = [];
     this.particles = []; // { x, y, vx, vy, color, born }
+    // Cars driving back after an undo: { car, points, start, duration, startSize, endSize, pos }.
+    // The game already has them back in the lot (or waiting row); they are drawn here until they arrive.
+    this.returning = [];
     this.lastFrame = 0;
     this.running = false; // is the frame loop on? (see start/stop)
     this.loopId = 0;
@@ -32,6 +35,7 @@ export class Renderer {
     this.shakes.clear();
     this.holderView = [];
     this.particles = [];
+    this.returning = [];
     this.computeLayout();
     if (game) {
       this.start();
@@ -115,6 +119,57 @@ export class Renderer {
     });
   }
 
+  /**
+   * Undo: the car drives back the way it came - the same route as its trip out, backwards:
+   * holder slot -> main road -> ring road -> gate -> its own cell (or straight up to the waiting row).
+   * @param move  what game.undo() returned: { carId, slot, path } or { carId, slot, fromWaiting }
+   */
+  onUndo(move) {
+    const { slot, holderY, cell } = this.layout;
+    // Start where the player sees the car now: still driving, parked, or (already cleared) its slot.
+    const entry = this.holderView.find((e) => e.car.id === move.carId);
+    let start;
+    if (entry?.flightPos) start = { ...entry.flightPos };
+    else if (entry && entry.x !== null) start = { x: entry.x + slot / 2, y: holderY + slot / 2, size: slot };
+    else start = { x: this.slotX(Math.min(move.slot, this.game.holderSize - 1)) + slot / 2, y: holderY + slot / 2, size: slot };
+
+    this.resync(); // the holder as the game has it now (the undone car is no longer in it)
+
+    let points;
+    let endSize;
+    if (move.path) {
+      // The trip out, reversed; its first point (the slot) is replaced by where the car is now.
+      const tripOut = this.drivePoints(move.path, move.slot);
+      points = [start, ...tripOut.reverse().slice(1)];
+      endSize = cell;
+    } else {
+      const end = this.waitingCenter(move.fromWaiting, this.game.waiting.length);
+      points = [start, end];
+      endSize = end.size;
+    }
+    this.returning.push({
+      car: this.game.cars[move.carId], points, start: performance.now(), duration: null,
+      startSize: start.size, endSize, pos: null,
+    });
+  }
+
+  // Moves the undone cars along their way back; a car is dropped from the list when it arrives.
+  updateReturning(now) {
+    const { cell } = this.layout;
+    for (const trip of this.returning) {
+      const length = polylineLength(trip.points);
+      trip.duration ??= Math.max(length, 1) / (DRIVE.SPEED * cell);
+      const t = Math.min(1, (now - trip.start) / 1000 / trip.duration);
+      const { x, y } = pointAlong(trip.points, length * easeOutQuad(t));
+      trip.pos = { x, y, size: trip.startSize + (trip.endSize - trip.startSize) * t, done: t >= 1 };
+    }
+    this.returning = this.returning.filter((trip) => !trip.pos.done);
+  }
+
+  isReturning(car) {
+    return this.returning.some((trip) => trip.car === car);
+  }
+
   // After undo, eject or shuffle the holder is rebuilt from the game at once (no trips).
   // Cars that were already parked keep their x, so they slide to their new slot.
   resync() {
@@ -153,7 +208,7 @@ export class Renderer {
 
   // True while any car is driving, a match is still popping or particles are flying.
   isBusy() {
-    return this.particles.length > 0 || this.holderView.some(
+    return this.particles.length > 0 || this.returning.length > 0 || this.holderView.some(
       (entry) => entry.flight || entry.clearsOnArrival || entry.clearStart !== null,
     );
   }
@@ -239,6 +294,7 @@ export class Renderer {
 
     this.updateHolderView(now, dt);
     this.updateParticles(now, dt);
+    this.updateReturning(now);
     this.drawRoads();
     this.drawLot(now);
     this.drawHolder(now);
@@ -455,6 +511,7 @@ export class Renderer {
     }
 
     for (const car of this.game.lotCars()) {
+      if (this.isReturning(car)) continue; // still on its way back (undo): drawn by drawDrivingCars()
       const x = lotX + car.col * cell + this.shakeOffset(car.id, now);
       const y = lotY + car.row * cell;
       this.drawCar(car, x, y, cell);
@@ -478,11 +535,18 @@ export class Renderer {
   drawWaiting() {
     const count = this.game.waiting.length;
     const size = this.layout.slot * LAYOUT.WAITING_SCALE;
-    this.game.waiting.forEach((car, i) => this.drawCar(car, this.waitingX(i, count), this.layout.waitingY, size));
+    this.game.waiting.forEach((car, i) => {
+      if (!this.isReturning(car)) this.drawCar(car, this.waitingX(i, count), this.layout.waitingY, size);
+    });
   }
 
   // Driving cars are drawn last so they pass over the lot, roads and holder.
   drawDrivingCars() {
+    for (const trip of this.returning) {
+      if (!trip.pos) continue;
+      const { x, y, size } = trip.pos;
+      this.drawCar(trip.car, x - size / 2, y - size / 2, size);
+    }
     for (const entry of this.holderView) {
       if (!entry.flightPos) continue;
       const { x, y, size } = entry.flightPos;

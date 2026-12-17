@@ -36,7 +36,7 @@ export class Game {
     const path = this.board.findExitPath(col, row);
     if (path === null) return this.makeEvent('blocked', { carId });
 
-    this.saveHistory();
+    this.saveHistory({ carId, path });
     const car = this.cars[carId];
     this.board.removeCar(col, row);
     return this.parkInHolder(car, { path });
@@ -48,7 +48,7 @@ export class Game {
     const car = this.waiting[index];
     if (!car) return this.makeEvent('empty');
 
-    this.saveHistory();
+    this.saveHistory({ carId: car.id, fromWaiting: index });
     this.waiting.splice(index, 1);
     return this.parkInHolder(car, { fromWaiting: index });
   }
@@ -57,6 +57,7 @@ export class Game {
   parkInHolder(car, fields) {
     car.location = 'holder';
     const slot = this.insertIntoHolder(car);
+    this.history[this.history.length - 1].move.slot = slot; // undo drives back from this slot
     const matched = this.clearMatch(car.color);
     const revealed = this.revealHiddenCars();
     this.updateState();
@@ -135,12 +136,16 @@ export class Game {
 
   // Undo: back to the moment before the last car move. Several undos in a row are allowed.
   // A hidden car that was revealed stays revealed: the player has already seen its color.
+  // Returns the move that was undone, so the renderer can drive the car back the way it came:
+  //   { carId, slot, path }         the car came from the lot along `path`
+  //   { carId, slot, fromWaiting }  the car came from waiting-row place `fromWaiting`
+  // or null when undo is not allowed.
   canUndo() {
     return this.state === 'playing' && this.history.length > 0;
   }
 
   undo() {
-    if (!this.canUndo()) return false;
+    if (!this.canUndo()) return null;
     const snap = this.history.pop();
     this.board.cells = snap.cells;
     snap.cars.forEach((saved, id) => {
@@ -148,11 +153,13 @@ export class Game {
     });
     this.holder = snap.holder.map((id) => this.cars[id]);
     this.waiting = snap.waiting.map((id) => this.cars[id]);
-    return true;
+    return snap.move;
   }
 
-  saveHistory() {
+  // `move` describes the car move about to happen (see undo()).
+  saveHistory(move) {
     this.history.push({
+      move,
       cells: this.board.cells.map((row) => [...row]),
       cars: this.cars.map((car) => ({ location: car.location })),
       holder: this.holder.map((car) => car.id),

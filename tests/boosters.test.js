@@ -7,10 +7,11 @@ const colorsOf = (cars) => cars.map((car) => car.color).join('');
 
 // ---------- Undo ----------
 
-test('undo: puts the last car back in the lot', () => {
+test('undo: puts the last car back in the lot and says how it got out', () => {
   const game = makeGame(['ABABAB']);
   game.tap(0, 0);
-  assert.equal(game.undo(), true);
+  // The renderer drives the car back along this path, from this holder slot.
+  assert.deepEqual(game.undo(), { carId: 0, path: [{ col: 0, row: 0 }, { col: 0, row: -1 }], slot: 0 });
   assert.equal(game.holder.length, 0);
   assert.equal(game.board.carAt(0, 0), 0);
   assert.equal(game.cars[0].location, 'lot');
@@ -23,10 +24,10 @@ test('undo: brings a cleared triple back, several undos in a row', () => {
   game.tap(2, 0);
   game.tap(4, 0); // AAA clears
   assert.equal(game.holder.length, 0);
-  assert.equal(game.undo(), true);
+  assert.equal(game.undo().carId, 4);
   assert.equal(holderColors(game), 'AA');
   assert.equal(game.cars[4].location, 'lot');
-  assert.equal(game.undo(), true);
+  assert.equal(game.undo().carId, 2);
   assert.equal(holderColors(game), 'A');
 });
 
@@ -43,7 +44,18 @@ test('undo: not after the game is over', () => {
   const game = makeGame(['AAA']);
   for (const col of [0, 1, 2]) game.tap(col, 0);
   assert.equal(game.state, 'won');
-  assert.equal(game.undo(), false);
+  assert.equal(game.undo(), null);
+});
+
+test('undo: a car taken from the waiting row goes back to its place there', () => {
+  const game = makeGame(['ABCABCABC']);
+  game.tap(0, 0);
+  game.tap(1, 0);
+  game.eject(); // waiting: A B
+  game.tapWaiting(1); // B into the holder
+  assert.deepEqual(game.undo(), { carId: 1, fromWaiting: 1, slot: 0 });
+  assert.equal(colorsOf(game.waiting), 'AB');
+  assert.equal(game.holder.length, 0);
 });
 
 // ---------- Eject and the waiting row ----------

@@ -213,8 +213,9 @@ function useBooster(kind) {
 // Returns true when the booster changed the game.
 function runBooster(kind) {
   if (kind === 'undo') {
-    if (!game.undo()) return false;
-    renderer.resync();
+    const move = game.undo();
+    if (!move) return false;
+    renderer.onUndo(move); // the car drives back the way it came
     sfx.tap();
     return true;
   }
