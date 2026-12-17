@@ -103,13 +103,16 @@ export class UI {
     this.toastTimer = setTimeout(() => { this.toastNode.hidden = true; }, CONFIG.UI.TOAST_MS);
   }
 
+  // Title screen: big logo and Play. Hearts and gold are shown on the level select instead.
   showMenu() {
     this.showPlayBars(false);
-    this.showPanel(
-      element('h1', 'title', 'Car Match'),
-      this.walletBadge(),
-      button('Play', () => this.actions.play(), 'primary'),
-      this.volumeControl(),
+    const footer = element('div', 'screen-footer');
+    footer.append(this.volumeControl());
+    this.showScreen(
+      'menu',
+      element('h1', 'logo', 'Car Match'),
+      button('Play', () => this.actions.play(), 'turbo big'),
+      footer,
     );
   }
 
@@ -240,12 +243,10 @@ export class UI {
       levelButton.setAttribute('aria-label', `Level ${i + 1}${open ? '' : ' (locked)'}`);
       grid.append(levelButton);
     }
-    this.showPanel(
-      element('h2', null, 'Choose a level'),
-      this.walletBadge(),
-      grid,
-      button('Back', () => this.actions.menu()),
-    );
+    // Top bar: Back on the left, hearts and gold as chips on the right.
+    const topBar = element('div', 'top-bar');
+    topBar.append(button('‹ Back', () => this.actions.menu(), 'back'), this.walletBadge());
+    this.showScreen('levels', topBar, element('h2', 'screen-title', 'Choose a level'), grid);
   }
 
   // Playing: HUD on, no panel.
@@ -293,10 +294,19 @@ export class UI {
     this.showPanel(...children);
   }
 
+  // A card in the middle of the screen, over a dimmed game (win, lose, offers...).
   showPanel(...children) {
     const panel = element('div', 'panel');
     panel.append(...children);
     this.layer.replaceChildren(panel);
+    this.layer.hidden = false;
+  }
+
+  // A full-screen page with its own background (main menu, level select).
+  showScreen(name, ...children) {
+    const screen = element('div', `screen ${name}`);
+    screen.append(...children);
+    this.layer.replaceChildren(screen);
     this.layer.hidden = false;
   }
 

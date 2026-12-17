@@ -352,3 +352,230 @@ button.booster.buy .badge {
   text-align: center;
   pointer-events: none;
 }
+
+/* ---------- Car Match theme: high-contrast garage/track UI, bold badges & turbo buttons ---------- */
+
+.screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  padding: max(24px, env(safe-area-inset-top, 0px)) 20px max(24px, env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  overflow: auto;
+  color: #f8fafc;
+  background-color: #111827;
+  /* Họa tiết lưới gara / đường đua nhẹ trên nền tối */
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    radial-gradient(circle at 50% 15%, rgba(245, 158, 11, 0.18), transparent 55%);
+  background-size: 32px 32px, 32px 32px, 100% 100%;
+}
+
+.screen.menu {
+  justify-content: center;
+}
+
+/* Logo kiểu bảng hiệu xe đua / puzzle nổi khối */
+.logo {
+  margin: 0 0 24px;
+  font: 900 italic clamp(46px, 14vw, 98px) / 1 'Arial Black', 'Impact', 'Trebuchet MS', system-ui, sans-serif;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  text-align: center;
+  color: #facc15;
+  -webkit-text-stroke: 5px #1e293b;
+  paint-order: stroke fill;
+  text-shadow:
+    0 5px 0 #ea580c,
+    0 10px 0 #7c2d12,
+    0 18px 28px rgba(0, 0, 0, 0.55);
+}
+
+/* Nút chính kiểu Turbo / Start (thay cho button.candy) */
+button.candy,
+button.turbo {
+  position: relative;
+  min-width: 160px;
+  padding: 14px 32px;
+  border: 3px solid #fef08a;
+  border-radius: 18px;
+  color: #fff;
+  font-weight: 800;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #fb923c 0%, #f97316 55%, #ea580c 100%);
+  box-shadow:
+    0 6px 0 #9a3412,
+    0 12px 22px rgba(0, 0, 0, 0.45),
+    inset 0 2px 0 rgba(255, 255, 255, 0.45);
+  text-shadow: 0 2px 0 rgba(124, 45, 18, 0.8);
+  letter-spacing: 1px;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+button.candy:active:not(:disabled),
+button.turbo:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow:
+    0 2px 0 #9a3412,
+    0 6px 12px rgba(0, 0, 0, 0.4),
+    inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+
+button.candy.big,
+button.turbo.big {
+  min-width: min(300px, 82vw);
+  padding: 18px 40px;
+  font-size: 32px;
+  border-radius: 22px;
+}
+
+.screen-footer {
+  margin-top: 16px;
+  width: min(320px, 100%);
+}
+
+.screen .volume {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.screen .volume input[type='range'] {
+  accent-color: #f97316;
+}
+
+.screen button.speaker {
+  background: #1e293b;
+  color: #f8fafc;
+  border: 2px solid #475569;
+  border-radius: 999px;
+}
+
+/* Level select */
+.top-bar {
+  width: min(480px, 100%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+button.back {
+  flex-shrink: 0;
+  border-radius: 14px;
+  background: #1e293b;
+  color: #f8fafc;
+  border: 2px solid #475569;
+  box-shadow: 0 4px 0 #0f172a;
+}
+
+/* Hearts và Gold dạng huy hiệu/thẻ gara nổi bật trên nền tối */
+.screen .wallet {
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.screen .wallet .hearts,
+.screen .wallet .gold {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #1e293b;
+  border: 2px solid #334155;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+  font-weight: 700;
+}
+
+.screen .wallet .hearts {
+  color: #fb7185;
+}
+
+.screen .wallet .gold {
+  color: #facc15;
+}
+
+.screen-title {
+  margin: 8px 0 0;
+  font-size: 32px;
+  font-weight: 900;
+  text-transform: uppercase;
+  color: #f8fafc;
+  -webkit-text-stroke: 4px #0f172a;
+  paint-order: stroke fill;
+  text-shadow: 0 4px 0 #ea580c;
+}
+
+.screen .level-grid {
+  width: min(420px, 100%);
+  gap: 12px;
+}
+
+/* Ô level giống biển số / khối xe puzzle */
+.screen button.level {
+  border: 3px solid #93c5fd;
+  border-radius: 16px;
+  font-size: 28px;
+  font-weight: 900;
+  color: #fff;
+  background: linear-gradient(180deg, #38bdf8 0%, #2563eb 65%, #1d4ed8 100%);
+  box-shadow:
+    0 5px 0 #1e3a8a,
+    inset 0 2px 0 rgba(255, 255, 255, 0.35);
+  text-shadow: 0 2px 0 rgba(15, 23, 42, 0.65);
+}
+
+.screen button.level:disabled {
+  opacity: 1;
+  border-color: #334155;
+  background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+  box-shadow: 0 4px 0 #0f172a;
+  color: #94a3b8;
+  filter: none;
+}
+
+/* Panels (win, lose, offers, sound): thẻ gara đậm màu, viền xanh/cam rõ nét */
+.panel {
+  color: #f8fafc;
+  background: #1e293b;
+  border: 3px solid #38bdf8;
+  border-radius: 20px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
+}
+
+.panel h2 {
+  color: #facc15;
+  text-transform: uppercase;
+}
+
+.panel button {
+  border-radius: 14px;
+  color: #fff;
+  font-weight: 700;
+  background: linear-gradient(180deg, #38bdf8 0%, #2563eb 100%);
+  box-shadow: 0 4px 0 #1e3a8a;
+}
+
+.panel button.primary {
+  background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
+  box-shadow: 0 4px 0 #9a3412;
+}
+
+.panel button.speaker {
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid #475569;
+  box-shadow: none;
+}
+
+.panel .reward,
+.panel .gold {
+  color: #facc15;
+}
+
+.panel .volume input[type='range'] {
+  accent-color: #f97316;
+}
