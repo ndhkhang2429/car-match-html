@@ -13,3 +13,4 @@
 | Tim | Claude Code | Hàm thuần có test: trừ tim khi vào màn, trả lại khi thắng, hồi 1 tim mỗi 30 phút | Không phải sửa; tôi tự chơi thử để kiểm tra. |
 | Vàng | Claude Code | Thưởng vàng lần thắng đầu, mời +3 ô khi thua vì đầy holder, trả vàng để giữ tim | Không phải sửa; tôi tự chơi thử để kiểm tra. |
 | Nhật ký AI | Claude Code | Ghi nhật ký khoảng 30 dòng, mỗi dòng rất dài | Đề yêu cầu 5–15 dòng theo mẫu; tôi yêu cầu gom lại và viết lại theo đúng mẫu. |
+| Âm lượng | Claude Code | Thanh trượt âm lượng 0–100% (menu + panel Sound từ HUD), master GainNode, lưu cài đặt, nghe thử khi thả tay | — |

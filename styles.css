@@ -146,8 +146,31 @@ button.primary {
   padding: 8px 12px;
 }
 
-button.mute {
-  min-width: 40px;
+button.speaker {
+  min-width: 44px;
+  padding-inline: 8px;
+}
+
+/* Volume control: [speaker] ----o------ 80% */
+.volume {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.volume input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  height: 44px; /* easy to grab with a finger */
+  margin: 0;
+  accent-color: #2e86de;
+  cursor: pointer;
+}
+
+.volume .percent {
+  min-width: 3.2em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .hud button {

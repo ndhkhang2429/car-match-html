@@ -72,9 +72,13 @@ export const CONFIG = {
   },
 
   AUDIO: {
-    MASTER_VOLUME: 0.25,
+    MASTER_VOLUME: 0.25, // loudness of a note at 100% player volume
+    DEFAULT_VOLUME: 0.8, // player volume slider (0..1) for a new player
+    VOLUME_STEP: 0.05, // slider steps of 5%
+    VOLUME_FADE: 0.03, // seconds to glide to a new volume (no clicks while dragging)
     ATTACK: 0.01, // seconds to fade a note in (avoids clicks)
     MUTE_STORAGE_KEY: 'car-match-muted',
+    VOLUME_STORAGE_KEY: 'car-match-volume',
     // Each sound is a list of notes: freq (Hz), optional slide `to` (Hz), start `at` and `length`
     // (seconds), oscillator `type`, relative `volume`.
     SOUNDS: {

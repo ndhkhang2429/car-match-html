@@ -8,7 +8,9 @@ import {
   isUnlocked, hasWon, saveWonLevel, loadHearts, saveHearts, loadGold, saveGold,
 } from './ui/progress.js';
 import { fullHearts, updateHearts, msUntilNextHeart, spendHeart, refundHeart } from './core/hearts.js';
-import { sfx, isMuted, setMuted, unlockAudio } from './audio/sfx.js';
+import {
+  sfx, isMuted, setMuted, getVolume, setVolume, isSilent, unlockAudio,
+} from './audio/sfx.js';
 
 const canvas = document.getElementById('game');
 const renderer = new Renderer(canvas);
@@ -18,9 +20,11 @@ const ui = new UI(document.getElementById('ui'), {
   restart: requestRestart,
   menu: requestMenu,
   next: () => startLevel(current.index + 1),
-  toggleMute,
   refillHearts,
-}, isMuted());
+  toggleMute,
+  setVolume: changeVolume,
+  openSound,
+}, soundState());
 
 // The renderer tells us when a triple pops on screen; sound and buzz happen at that moment.
 renderer.onMatchPop = () => {
@@ -251,10 +255,37 @@ function offerKeepHeart(lostGame) {
   );
 }
 
+// ---------- Sound settings (audio in src/audio/sfx.js, controls in src/ui/ui.js) ----------
+
+function soundState() {
+  return { volume: getVolume(), muted: isMuted() };
+}
+
+// Speaker button next to a slider: silent -> sound on, sound on -> muted (the volume is kept).
+// It goes by what the icon shows: at volume 0 the icon is 🔇, so one tap must bring sound back.
 function toggleMute() {
-  setMuted(!isMuted());
-  ui.setMuted(isMuted());
+  if (isSilent()) {
+    setMuted(false);
+    if (getVolume() === 0) setVolume(CONFIG.AUDIO.DEFAULT_VOLUME);
+  } else {
+    setMuted(true);
+  }
+  ui.setSound(soundState());
   unlockAudio();
+}
+
+// Slider moved. `preview` is true when the finger or mouse is released: play a short test sound.
+function changeVolume(value, preview) {
+  if (isMuted()) setMuted(false); // moving the slider means "I want sound", like on a phone
+  setVolume(value);
+  ui.setSound(soundState());
+  unlockAudio();
+  if (preview) sfx.tap();
+}
+
+// HUD speaker button: show the Sound panel over the level; Done goes back to playing.
+function openSound() {
+  ui.showSoundPanel(() => ui.hidePanel());
 }
 
 // ---------- Hearts (rules in src/core/hearts.js, storage in src/ui/progress.js) ----------
@@ -292,9 +323,9 @@ function refillHearts() {
   showLevelSelect();
 }
 
-// Phone buzz where supported (not on iPhone Safari or desktops). Mute silences it too.
+// Phone buzz where supported (not on iPhone Safari or desktops). Mute or volume 0 silences it too.
 function vibrate(pattern) {
-  if (!isMuted() && navigator.vibrate) navigator.vibrate(pattern);
+  if (!isSilent() && navigator.vibrate) navigator.vibrate(pattern);
 }
 
 async function boot() {

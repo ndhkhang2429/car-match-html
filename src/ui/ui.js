@@ -10,31 +10,33 @@ const LOSE_REASONS = {
 export class UI {
   /**
    * @param root     element that holds every screen (#ui)
-   * @param actions  { play, openLevel(index), restart, menu, next, toggleMute, refillHearts }
-   *                 - called on button clicks
-   * @param muted    sound state to show on the mute buttons at start
+   * @param actions  { play, openLevel(index), restart, menu, next, refillHearts,
+   *                   toggleMute, setVolume(value 0..1, preview), openSound } - called by the UI
+   * @param sound    { volume, muted } to show at start
    */
-  constructor(root, actions, muted) {
+  constructor(root, actions, sound) {
     this.actions = actions;
-    this.muted = muted;
+    this.sound = sound;
     this.heartsText = ''; // e.g. "♥ 4/5 · next in 12:34", set by setHearts()
     this.goldText = ''; // e.g. "● 50", set by setGold()
-    this.wallets = []; // every wallet line on screen (hearts + gold), kept in sync like the mute buttons
+    this.wallets = []; // every wallet line on screen (hearts + gold), kept in sync
+    this.volumeControls = []; // every volume control on screen, kept in sync the same way
     // One source of truth: the canvas layout keeps LAYOUT.HUD_HEIGHT free, and the CSS bar uses
     // the same number through the CSS variable --hud-height.
     root.style.setProperty('--hud-height', `${CONFIG.LAYOUT.HUD_HEIGHT}px`);
-    this.muteButtons = []; // every mute button made so far (HUD + menus), kept in sync
 
     // Left: level name with the car counts under it. Right: icon buttons (labels hide on narrow screens).
     this.hudName = element('span', 'hud-name');
     this.hudStats = element('span', 'hud-stats');
     const info = element('div', 'hud-info');
     info.append(this.hudName, this.hudStats);
-    this.hudMute = this.muteButton(); // stays in the HUD even while the HUD is hidden
+    // The HUD has no room for a slider: its speaker button opens the Sound panel instead.
+    this.hudSpeaker = button('', () => actions.openSound(), 'speaker');
+    updateSpeaker(this.hudSpeaker, this.sound, 'Sound settings');
     this.hud = element('div', 'hud');
     this.hud.append(
       info,
-      this.hudMute,
+      this.hudSpeaker,
       iconButton('↻', 'Restart', () => actions.restart()),
       iconButton('☰', 'Menu', () => actions.menu()),
     );
@@ -51,8 +53,47 @@ export class UI {
       element('h1', 'title', 'Car Match'),
       this.walletBadge(),
       button('Play', () => this.actions.play(), 'primary'),
-      this.muteButton(),
+      this.volumeControl(),
     );
+  }
+
+  // Opened from the HUD speaker button during a level.
+  showSoundPanel(onDone) {
+    this.showPanel(element('h2', null, 'Sound'), this.volumeControl(), button('Done', onDone, 'primary'));
+  }
+
+  /** @param sound  { volume, muted } - updates every speaker icon and slider on screen */
+  setSound(sound) {
+    this.sound = sound;
+    updateSpeaker(this.hudSpeaker, sound, 'Sound settings');
+    for (const control of this.volumeControls) {
+      updateSpeaker(control.speaker, sound);
+      control.slider.value = String(Math.round(sound.volume * 100));
+      control.percent.textContent = `${Math.round(sound.volume * 100)}%`;
+    }
+  }
+
+  // [speaker] ----o------ 80%   The speaker mutes/unmutes; the slider sets the volume.
+  volumeControl() {
+    const speaker = button('', () => this.actions.toggleMute(), 'speaker');
+    const slider = document.createElement('input');
+    slider.type = 'range';
+    slider.min = '0';
+    slider.max = '100';
+    slider.step = String(CONFIG.AUDIO.VOLUME_STEP * 100);
+    slider.setAttribute('aria-label', 'Volume');
+    // 'input' fires while dragging (live volume); 'change' fires on release (play a test sound).
+    slider.addEventListener('input', () => this.actions.setVolume(Number(slider.value) / 100, false));
+    slider.addEventListener('change', () => this.actions.setVolume(Number(slider.value) / 100, true));
+    const percent = element('span', 'percent');
+
+    const node = element('div', 'volume');
+    node.append(speaker, slider, percent);
+    this.volumeControls = this.volumeControls.filter((other) => other.node.isConnected);
+    const control = { node, speaker, slider, percent };
+    this.volumeControls.push(control);
+    this.setSound(this.sound); // fill in the current values
+    return node;
   }
 
   /** @param info  { hearts, max, msLeft }  msLeft = ms until the next heart, null when full */
@@ -130,21 +171,6 @@ export class UI {
       button('Keep playing', () => this.hidePanel(), 'primary'),
       button('Leave (−1 ♥)', onLeave),
     );
-  }
-
-  setMuted(muted) {
-    this.muted = muted;
-    for (const node of this.muteButtons) updateMuteButton(node, muted);
-  }
-
-  muteButton() {
-    const node = button('', () => this.actions.toggleMute(), 'mute');
-    updateMuteButton(node, this.muted);
-    // Forget the buttons of menus that were closed (keep the HUD one), so the list stays tiny:
-    // a closed menu's button is no longer in the page (isConnected = false).
-    this.muteButtons = this.muteButtons.filter((other) => other.isConnected || other === this.hudMute);
-    this.muteButtons.push(node);
-    return node;
   }
 
   /** @param isUnlocked  (index) => boolean */
@@ -239,10 +265,13 @@ function formatTime(ms) {
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
 
-function updateMuteButton(node, muted) {
-  node.textContent = muted ? '🔇' : '🔊';
-  node.setAttribute('aria-label', muted ? 'Sound off' : 'Sound on');
-  node.title = muted ? 'Turn sound on' : 'Turn sound off';
+// Speaker icon follows the level: 🔇 off, 🔈 low, 🔉 medium, 🔊 loud.
+// `label` replaces the default screen-reader name (the HUD button opens a panel instead of muting).
+function updateSpeaker(node, { volume, muted }, label) {
+  const off = muted || volume === 0;
+  node.textContent = off ? '🔇' : volume < 0.34 ? '🔈' : volume < 0.67 ? '🔉' : '🔊';
+  node.setAttribute('aria-label', label ?? (off ? 'Sound off, tap to turn on' : 'Sound on, tap to mute'));
+  node.title = label ?? (off ? 'Turn sound on' : 'Mute');
 }
 
 // A button with an icon and a text label; styles.css hides the label on narrow screens,
