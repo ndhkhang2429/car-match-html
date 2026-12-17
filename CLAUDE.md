@@ -35,6 +35,17 @@
     When a level is lost because the holder is full, the player is offered once per try:
     +3 holder slots for 30 gold, and the game continues. Then (or right away for a "no car can
     move" loss, or if the offer was declined) the player is offered: pay 20 gold to keep the heart.
+11. Boosters, usable only while playing. A new player owns 2 of each (saved); with 0 left, a tap buys
+    one use for gold (undo 20, shuffle 30, eject 40, magnet 50). Nothing is spent if it cannot act.
+    - Undo: back to before the last car move, repeatable. Revealed hidden cars stay revealed.
+      Other boosters end the undo history.
+    - Shuffle: lot cars keep their places and swap colors; only an order the solver can still win
+      from the current state is kept.
+    - Eject: the first 2 holder cars go to a waiting row above the holder; tapping a waiting car
+      sends it back into the holder. Win needs the waiting row empty too; "no car can move" is
+      not a loss while cars wait.
+    - Magnet: the color with the most cars in the holder; its missing cars come from the waiting
+      row, then the lot (even blocked or hidden), and the triple clears.
 
 ## Tech constraints
 - Plain HTML + CSS + JavaScript ES modules + Canvas 2D. No frameworks, no bundler, no build step,

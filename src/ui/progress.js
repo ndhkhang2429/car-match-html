@@ -85,3 +85,35 @@ export function saveGold(amount) {
     // Storage blocked: gold lasts until the page is closed.
   }
 }
+
+// Boosters: how many uses of each kind the player owns, e.g. { undo: 2, shuffle: 2, eject: 1, magnet: 2 }.
+// A new player (or a missing kind) gets CONFIG.BOOSTERS.FREE.
+let savedBoosters = readBoosters();
+
+function readBoosters() {
+  let stored = null;
+  try {
+    stored = JSON.parse(localStorage.getItem(CONFIG.BOOSTERS.STORAGE_KEY));
+  } catch {
+    stored = null;
+  }
+  const result = {};
+  for (const kind of CONFIG.BOOSTERS.KINDS) {
+    const value = stored?.[kind];
+    result[kind] = Number.isInteger(value) && value >= 0 ? value : CONFIG.BOOSTERS.FREE;
+  }
+  return result;
+}
+
+export function loadBoosters() {
+  return savedBoosters;
+}
+
+export function saveBoosters(counts) {
+  savedBoosters = counts;
+  try {
+    localStorage.setItem(CONFIG.BOOSTERS.STORAGE_KEY, JSON.stringify(counts));
+  } catch {
+    // Storage blocked: boosters last until the page is closed.
+  }
+}

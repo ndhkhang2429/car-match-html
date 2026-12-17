@@ -7,11 +7,20 @@ const LOSE_REASONS = {
   noMoves: 'No car can reach an exit.',
 };
 
+// Booster buttons at the bottom, in CONFIG.BOOSTERS.KINDS order.
+const BOOSTER_LOOK = {
+  undo: { icon: '↶', name: 'Undo last move' },
+  shuffle: { icon: '⇄', name: 'Shuffle colors' },
+  eject: { icon: '⏏', name: 'Push 2 cars out of the row' },
+  magnet: { icon: '🧲', name: 'Magnet: complete a triple' },
+};
+
 export class UI {
   /**
    * @param root     element that holds every screen (#ui)
    * @param actions  { play, openLevel(index), restart, menu, next, refillHearts,
-   *                   toggleMute, setVolume(value 0..1, preview), openSound } - called by the UI
+   *                   toggleMute, setVolume(value 0..1, preview), openSound, useBooster(kind) }
+   *                 - called by the UI
    * @param sound    { volume, muted } to show at start
    */
   constructor(root, actions, sound) {
@@ -24,6 +33,7 @@ export class UI {
     // One source of truth: the canvas layout keeps LAYOUT.HUD_HEIGHT free, and the CSS bar uses
     // the same number through the CSS variable --hud-height.
     root.style.setProperty('--hud-height', `${CONFIG.LAYOUT.HUD_HEIGHT}px`);
+    root.style.setProperty('--booster-height', `${CONFIG.LAYOUT.BOOSTER_BAR_HEIGHT}px`);
 
     // Left: level name with the car counts under it. Right: icon buttons (labels hide on narrow screens).
     this.hudName = element('span', 'hud-name');
@@ -41,14 +51,60 @@ export class UI {
       iconButton('☰', 'Menu', () => actions.menu()),
     );
 
+    // Booster bar at the bottom: a round button per booster with a badge (uses left, or the price).
+    this.boosterBar = element('div', 'booster-bar');
+    this.boosterButtons = {};
+    for (const kind of CONFIG.BOOSTERS.KINDS) {
+      const node = button('', () => actions.useBooster(kind), 'booster');
+      node.append(element('span', 'icon', BOOSTER_LOOK[kind].icon), element('span', 'badge', ''));
+      this.boosterButtons[kind] = node;
+      this.boosterBar.append(node);
+    }
+
+    this.toastNode = element('div', 'toast'); // short messages, e.g. "No shuffle found"
+    this.toastNode.setAttribute('role', 'status');
+
     this.layer = element('div', 'panel-layer'); // dark backdrop + one centered panel
-    root.append(this.hud, this.layer);
-    this.hud.hidden = true;
+    root.append(this.hud, this.boosterBar, this.toastNode, this.layer);
+    this.showPlayBars(false);
     this.layer.hidden = true;
+    this.toastNode.hidden = true;
+  }
+
+  // HUD at the top and booster bar at the bottom are only shown while a level is open.
+  showPlayBars(visible) {
+    this.hud.hidden = !visible;
+    this.boosterBar.hidden = !visible;
+  }
+
+  /**
+   * @param info  kind -> { count, price, usable, affordable }
+   *   count: uses owned; usable: the booster can act right now; affordable: enough gold to buy one
+   */
+  updateBoosters(info) {
+    for (const kind of CONFIG.BOOSTERS.KINDS) {
+      const { count, price, usable, affordable } = info[kind];
+      const node = this.boosterButtons[kind];
+      const owned = count > 0;
+      node.querySelector('.badge').textContent = owned ? String(count) : `● ${price}`;
+      node.classList.toggle('buy', !owned);
+      node.disabled = !usable || (!owned && !affordable);
+      const name = BOOSTER_LOOK[kind].name;
+      node.setAttribute('aria-label', owned ? `${name} (${count} left)` : `${name} (buy for ${price} gold)`);
+      node.title = node.getAttribute('aria-label');
+    }
+  }
+
+  // A short message above the booster bar for a couple of seconds.
+  toast(message) {
+    this.toastNode.textContent = message;
+    this.toastNode.hidden = false;
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => { this.toastNode.hidden = true; }, CONFIG.UI.TOAST_MS);
   }
 
   showMenu() {
-    this.hud.hidden = true;
+    this.showPlayBars(false);
     this.showPanel(
       element('h1', 'title', 'Car Match'),
       this.walletBadge(),
@@ -153,7 +209,7 @@ export class UI {
 
   // Tried to start a level with no heart left.
   showNoHearts() {
-    this.hud.hidden = true;
+    this.showPlayBars(false);
     this.showPanel(
       element('h2', null, 'Out of hearts'),
       this.walletBadge(),
@@ -175,7 +231,7 @@ export class UI {
 
   /** @param isUnlocked  (index) => boolean */
   showLevelSelect(levelCount, isUnlocked) {
-    this.hud.hidden = true;
+    this.showPlayBars(false);
     const grid = element('div', 'level-grid');
     for (let i = 0; i < levelCount; i++) {
       const open = isUnlocked(i);
@@ -195,7 +251,7 @@ export class UI {
   // Playing: HUD on, no panel.
   showHud(levelName) {
     this.hudName.textContent = levelName;
-    this.hud.hidden = false;
+    this.showPlayBars(true);
     this.hidePanel();
   }
 
@@ -231,7 +287,7 @@ export class UI {
 
   // Bad level data: show the validation message instead of crashing.
   showError(message, canGoBack) {
-    this.hud.hidden = true;
+    this.showPlayBars(false);
     const children = [element('h2', null, 'Level data error'), element('pre', 'error-text', message)];
     if (canGoBack) children.push(button('Menu', () => this.actions.menu()));
     this.showPanel(...children);

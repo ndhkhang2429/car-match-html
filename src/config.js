@@ -14,6 +14,8 @@ export const CONFIG = {
   LAYOUT: {
     PADDING: 16, // empty space at the screen edges
     HUD_HEIGHT: 52, // HUD bar height; ui.js passes it to styles.css as --hud-height
+    BOOSTER_BAR_HEIGHT: 76, // booster buttons at the bottom; ui.js passes it as --booster-height
+    WAITING_SCALE: 0.75, // waiting-row cars (above the holder) are this fraction of a holder slot
     SECTION_GAP: 12, // space between the holder and the main road
     MAX_SLOT_SIZE: 56, // holder slot size on wide screens
     SLOT_GAP: 6,
@@ -126,8 +128,20 @@ export const CONFIG = {
     STORAGE_KEY: 'car-match-gold', // localStorage key
   },
 
+  // Boosters (rule 11). A new player gets FREE of each; then one use costs PRICES[kind] gold.
+  BOOSTERS: {
+    KINDS: ['undo', 'shuffle', 'eject', 'magnet'], // order of the buttons
+    FREE: 2,
+    PRICES: { undo: 20, shuffle: 30, eject: 40, magnet: 50 },
+    EJECT_COUNT: 2, // cars moved from the holder to the waiting row
+    SHUFFLE_TRIES: 20, // random color orders tried before giving up
+    SHUFFLE_SOLVER_STATES: 100_000, // search budget per try (keeps the tap responsive)
+    STORAGE_KEY: 'car-match-boosters', // localStorage key
+  },
+
   UI: {
     END_PANEL_DELAY_MS: 350, // pause after the last animation before the win/lose panel
+    TOAST_MS: 2500, // how long a short message stays on screen
     PROGRESS_STORAGE_KEY: 'car-match-progress', // localStorage key for won levels
   },
 

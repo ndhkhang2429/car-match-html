@@ -17,6 +17,11 @@ Gold: you start with 50, and the first win of each level gives 20 more. When you
 row is full, you can pay 30 gold once per try for 3 extra slots and keep playing; after a loss you
 can also pay 20 gold so it does not cost a heart.
 
+Boosters (buttons at the bottom; 2 free of each, then bought with gold): **undo** the last move,
+**shuffle** the colors of the parked cars (only into an order that can still be won), **push out**
+2 cars from the row to a waiting row (tap them to bring them back), **magnet** a triple of the
+color you hold most of.
+
 Plain HTML, CSS and JavaScript (ES modules + Canvas 2D). No frameworks, no build step,
 no runtime dependencies.
 

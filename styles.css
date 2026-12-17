@@ -284,3 +284,71 @@ button:disabled {
   font-size: 14px;
   opacity: 0.8;
 }
+
+/* ---------- Booster bar (bottom). Height = CONFIG.LAYOUT.BOOSTER_BAR_HEIGHT via --booster-height. ---------- */
+#ui .booster-bar {
+  pointer-events: auto;
+}
+
+.booster-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--booster-height);
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  padding: 0 12px env(safe-area-inset-bottom, 0px);
+}
+
+button.booster {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border-radius: 16px;
+  background: #2e86de;
+  font-size: 26px;
+  line-height: 1;
+}
+
+button.booster .badge {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  min-width: 22px;
+  padding: 2px 5px;
+  box-sizing: border-box;
+  border-radius: 11px;
+  background: #c0392b;
+  color: #fff;
+  font-size: 12px;
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+}
+
+/* No free uses left: the badge shows the price in gold. */
+button.booster.buy .badge {
+  background: #f1c40f;
+  color: #222;
+  white-space: nowrap;
+}
+
+/* Short message above the booster bar. */
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--booster-height) + 8px);
+  transform: translateX(-50%);
+  max-width: calc(100% - 32px);
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.8);
+  color: #fff;
+  font-size: 14px;
+  text-align: center;
+  pointer-events: none;
+}

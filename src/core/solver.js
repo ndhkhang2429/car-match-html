@@ -18,31 +18,60 @@ const MATCH = CONFIG.MATCH_COUNT;
  *   solvable = null when the search budget ran out before an answer.
  */
 export function solve(level, { capacity = level.holderSize, maxStates = CONFIG.SOLVER_MAX_STATES } = {}) {
-  const cars = level.cars;
-  const board = new Board(level);
+  return search({
+    board: new Board(level),
+    cars: level.cars,
+    left: level.cars.map(() => true), // every car still has to be tapped
+    waiting: new Set(), // no waiting row at the start of a level
+    holderColors: [],
+    capacity,
+    maxStates,
+  });
+}
+
+/**
+ * The same search from a game in the middle of play (used by the shuffle booster):
+ * cars still in the lot or in the waiting row are left to tap, and the holder already holds some.
+ */
+export function solveGame(game, { maxStates = CONFIG.SOLVER_MAX_STATES } = {}) {
+  const board = new Board({ width: game.board.width, height: game.board.height, exits: game.board.exits, walls: [], cars: [] });
+  board.cells = game.board.cells.map((row) => [...row]); // a copy: the search moves cars around
+  return search({
+    board,
+    cars: game.cars,
+    left: game.cars.map((car) => car.location === 'lot' || car.location === 'waiting'),
+    waiting: new Set(game.waiting.map((car) => car.id)), // tappable at any time, not on the board
+    holderColors: game.holder.map((car) => car.color),
+    capacity: game.holderSize,
+    maxStates,
+  });
+}
+
+function search({ board, cars, left, waiting, holderColors, capacity, maxStates }) {
   const colors = [...new Set(cars.map((car) => car.color))];
   const colorOf = cars.map((car) => colors.indexOf(car.color));
-  const inHolder = colors.map(() => 0); // cars of each color in the holder (always < MATCH)
-  const parked = cars.map(() => true);
+  const inHolder = colors.map((color) => holderColors.filter((c) => c === color).length); // < MATCH each
   const failed = new Set();
   const moves = []; // car ids in tap order (the current branch)
-  let holderSize = 0;
+  let holderSize = holderColors.length;
   let states = 0;
   let outOfBudget = false;
 
   const completesTriple = (id) => (inHolder[colorOf[id]] === MATCH - 1 ? 1 : 0);
 
-  function search(carsLeft) {
+  function step(carsLeft) {
     if (carsLeft === 0) return true;
-    const key = parked.map((isParked) => (isParked ? '1' : '0')).join('');
+    const key = left.map((isLeft) => (isLeft ? '1' : '0')).join('');
     if (failed.has(key)) return false;
     if (++states > maxStates) {
       outOfBudget = true;
       return false;
     }
 
+    // Cars that can leave the lot, plus every car still in the waiting row.
     // Try moves that finish a triple first: they free holder space, so wins are found sooner.
-    const candidates = board.movableCarIds().sort((a, b) => completesTriple(b) - completesTriple(a));
+    const candidates = [...board.movableCarIds(), ...[...waiting].filter((id) => left[id])]
+      .sort((a, b) => completesTriple(b) - completesTriple(a));
     for (const id of candidates) {
       const color = colorOf[id];
       const before = { count: inHolder[color], size: holderSize };
@@ -51,20 +80,21 @@ export function solve(level, { capacity = level.holderSize, maxStates = CONFIG.S
       if (newSize >= capacity) continue; // holder full with no match: this move loses
 
       const car = cars[id];
-      board.removeCar(car.col, car.row);
-      parked[id] = false;
+      const onBoard = !waiting.has(id);
+      if (onBoard) board.removeCar(car.col, car.row);
+      left[id] = false;
       inHolder[color] = after;
       holderSize = newSize;
       moves.push(id);
 
-      if (search(carsLeft - 1)) return true;
+      if (step(carsLeft - 1)) return true;
 
       // Undo the move, like popping a stack frame.
       moves.pop();
       holderSize = before.size;
       inHolder[color] = before.count;
-      parked[id] = true;
-      board.placeCar(car.col, car.row, id);
+      left[id] = true;
+      if (onBoard) board.placeCar(car.col, car.row, id);
       if (outOfBudget) return false;
     }
 
@@ -72,7 +102,7 @@ export function solve(level, { capacity = level.holderSize, maxStates = CONFIG.S
     return false;
   }
 
-  const found = search(cars.length);
+  const found = step(left.filter(Boolean).length);
   return {
     solvable: outOfBudget ? null : found,
     solution: found ? moves.map((id) => ({ carId: id, col: cars[id].col, row: cars[id].row })) : null,

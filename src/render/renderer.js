@@ -80,17 +80,75 @@ export class Renderer {
     this.shakes.set(carId, performance.now());
   }
 
-  // A 'moved' event from game.tap(): start the drive to the holder.
+  // A 'moved' event from game.tap() or game.tapWaiting(): start the trip to the holder.
+  // From the lot the car drives along its path; from the waiting row it flies straight down.
   onCarMoved(event) {
     const car = this.game.cars[event.carId];
+    const flight = event.fromWaiting === null
+      ? { cells: event.path }
+      : { from: this.waitingCenter(event.fromWaiting, this.game.waiting.length + 1) };
+    this.addTrip(car, flight, event.matched ? event.matched.carIds : null);
+  }
+
+  // A magnet result: every pulled car flies straight from where it was to its holder slot.
+  // The triple pops once all of them have parked (the last trip carries the match).
+  onMagnet(result) {
+    const { cell, lotX, lotY } = this.layout;
+    result.pulled.forEach((pulled, i) => {
+      const car = this.game.cars[pulled.carId];
+      const from = pulled.from.waitingIndex !== undefined
+        ? this.waitingCenter(pulled.from.waitingIndex, result.waitingBefore)
+        : { x: lotX + (pulled.from.col + 0.5) * cell, y: lotY + (pulled.from.row + 0.5) * cell, size: cell };
+      const isLast = i === result.pulled.length - 1;
+      this.addTrip(car, { from }, isLast && result.matched ? result.matched.carIds : null);
+    });
+  }
+
+  addTrip(car, flight, clearsOnArrival) {
     this.holderView.splice(this.insertIndex(car.color), 0, {
       car,
       x: null, // left edge in the holder, set on arrival
-      flight: { cells: event.path, start: performance.now() },
-      flightPos: null, // { x, y, size } while driving
-      clearsOnArrival: event.matched ? event.matched.carIds : null,
+      flight: { ...flight, start: performance.now() },
+      flightPos: null, // { x, y, size } while moving
+      clearsOnArrival,
       clearStart: null,
     });
+  }
+
+  // After undo, eject or shuffle the holder is rebuilt from the game at once (no trips).
+  // Cars that were already parked keep their x, so they slide to their new slot.
+  resync() {
+    const before = new Map(this.holderView.filter((e) => !e.flight && e.clearStart === null).map((e) => [e.car.id, e.x]));
+    this.holderView = this.game.holder.map((car) => ({
+      car, x: before.get(car.id) ?? null, flight: null, flightPos: null, clearsOnArrival: null, clearStart: null,
+    }));
+    this.holderView.forEach((entry, index) => { entry.x ??= this.parkedX(index); });
+  }
+
+  // Center of waiting-row place `index` when the row holds `count` cars, with the car size there.
+  waitingCenter(index, count) {
+    const size = this.layout.slot * LAYOUT.WAITING_SCALE;
+    return { x: this.waitingX(index, count) + size / 2, y: this.layout.waitingY + size / 2, size };
+  }
+
+  // Left edge of waiting-row place `index`: the row is centered above the holder.
+  waitingX(index, count) {
+    const size = this.layout.slot * LAYOUT.WAITING_SCALE;
+    const rowWidth = count * size + (count - 1) * LAYOUT.SLOT_GAP;
+    return (this.viewWidth - rowWidth) / 2 + index * (size + LAYOUT.SLOT_GAP);
+  }
+
+  // Screen point -> index of the waiting car there, or null.
+  waitingAt(x, y) {
+    if (!this.layout || !this.game) return null;
+    const size = this.layout.slot * LAYOUT.WAITING_SCALE;
+    if (y < this.layout.waitingY || y > this.layout.waitingY + size) return null;
+    const count = this.game.waiting.length;
+    for (let i = 0; i < count; i++) {
+      const left = this.waitingX(i, count);
+      if (x >= left && x <= left + size) return i;
+    }
+    return null;
   }
 
   // True while any car is driving, a match is still popping or particles are flying.
@@ -118,7 +176,8 @@ export class Renderer {
     return this.game.board.isInside(col, row) ? { col, row } : null;
   }
 
-  // Stack holder, main road and lot vertically; size the cells to fit both width and height.
+  // Stack waiting row, holder, main road and lot vertically between the HUD (top) and the booster
+  // bar (bottom); size the cells to fit both width and height.
   computeLayout() {
     if (!this.game || this.viewWidth === 0) return;
     const { width: cols, height: rows } = this.game.board;
@@ -133,8 +192,10 @@ export class Renderer {
 
     // Around the lot on every side: the fence, then the ring road (its top part is the main road).
     const ring = LAYOUT.EXIT_BAND + LAYOUT.ROAD_WIDTH;
-    const fixedHeight = slot + LAYOUT.SECTION_GAP + 2 * ring;
-    const areaHeight = this.viewHeight - LAYOUT.HUD_HEIGHT; // the HUD bar covers the top
+    const waitingSize = slot * LAYOUT.WAITING_SCALE; // kept free even when empty: no jumps
+    const fixedHeight = waitingSize + LAYOUT.SECTION_GAP + slot + LAYOUT.SECTION_GAP + 2 * ring;
+    // The HUD bar covers the top and the booster bar the bottom.
+    const areaHeight = this.viewHeight - LAYOUT.HUD_HEIGHT - LAYOUT.BOOSTER_BAR_HEIGHT;
     const cell = Math.floor(Math.max(1, Math.min(
       LAYOUT.MAX_CELL_SIZE,
       (availableWidth - 2 * ring) / cols,
@@ -144,14 +205,16 @@ export class Renderer {
     // Center the whole stack vertically below the HUD.
     const totalHeight = fixedHeight + rows * cell;
     const top = LAYOUT.HUD_HEIGHT + Math.max(LAYOUT.PADDING, (areaHeight - totalHeight) / 2);
+    const holderY = top + waitingSize + LAYOUT.SECTION_GAP;
     const lotX = (this.viewWidth - cols * cell) / 2;
-    const lotY = top + slot + LAYOUT.SECTION_GAP + ring;
+    const lotY = holderY + slot + LAYOUT.SECTION_GAP + ring;
     const toRoadCenter = LAYOUT.EXIT_BAND + LAYOUT.ROAD_WIDTH / 2;
 
     this.layout = {
       slot,
+      waitingY: top,
       holderX: (this.viewWidth - holderWidth) / 2,
-      holderY: top,
+      holderY,
       cell,
       lotX,
       lotY,
@@ -179,6 +242,7 @@ export class Renderer {
     this.drawRoads();
     this.drawLot(now);
     this.drawHolder(now);
+    this.drawWaiting();
     this.drawDrivingCars();
     this.drawParticles(now);
   }
@@ -190,13 +254,18 @@ export class Renderer {
 
     this.holderView.forEach((entry, index) => {
       if (!entry.flight) return;
-      const points = this.drivePoints(entry.flight.cells, index);
+      const { from } = entry.flight;
+      // A trip from a point (waiting row, magnet) is a straight line into the slot.
+      const points = from
+        ? [from, { x: this.parkedX(index) + slot / 2, y: this.layout.holderY + slot / 2 }]
+        : this.drivePoints(entry.flight.cells, index);
       const length = polylineLength(points);
       // Fix the drive time on the first frame; the slot may shift a little later, that is fine.
-      entry.flight.duration ??= length / (DRIVE.SPEED * cell);
+      entry.flight.duration ??= Math.max(length, 1) / (DRIVE.SPEED * cell);
       const t = Math.min(1, (now - entry.flight.start) / 1000 / entry.flight.duration);
       const { x, y } = pointAlong(points, length * easeOutQuad(t));
-      entry.flightPos = { x, y, size: cell + (slot - cell) * t };
+      const startSize = from ? from.size : cell;
+      entry.flightPos = { x, y, size: startSize + (slot - startSize) * t };
       if (t >= 1) {
         entry.flight = null;
         entry.flightPos = null;
@@ -403,6 +472,13 @@ export class Renderer {
       const size = slot * scale;
       this.drawCar(entry.car, entry.x + (slot - size) / 2, holderY + (slot - size) / 2, size);
     }
+  }
+
+  // Cars pushed out by the eject booster, in a row above the holder. Tap one to send it back.
+  drawWaiting() {
+    const count = this.game.waiting.length;
+    const size = this.layout.slot * LAYOUT.WAITING_SCALE;
+    this.game.waiting.forEach((car, i) => this.drawCar(car, this.waitingX(i, count), this.layout.waitingY, size));
   }
 
   // Driving cars are drawn last so they pass over the lot, roads and holder.

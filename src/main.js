@@ -5,9 +5,10 @@ import { Game } from './core/game.js';
 import { Renderer } from './render/renderer.js';
 import { UI } from './ui/ui.js';
 import {
-  isUnlocked, hasWon, saveWonLevel, loadHearts, saveHearts, loadGold, saveGold,
+  isUnlocked, hasWon, saveWonLevel, loadHearts, saveHearts, loadGold, saveGold, loadBoosters, saveBoosters,
 } from './ui/progress.js';
 import { fullHearts, updateHearts, msUntilNextHeart, spendHeart, refundHeart } from './core/hearts.js';
+import { solveGame } from './core/solver.js';
 import {
   sfx, isMuted, setMuted, getVolume, setVolume, isSilent, unlockAudio,
 } from './audio/sfx.js';
@@ -24,6 +25,7 @@ const ui = new UI(document.getElementById('ui'), {
   toggleMute,
   setVolume: changeVolume,
   openSound,
+  useBooster,
 }, soundState());
 
 // The renderer tells us when a triple pops on screen; sound and buzz happen at that moment.
@@ -144,34 +146,119 @@ function leaveAttempt() {
   if (untouched()) giveHeartBack();
 }
 
+// HUD counts and booster buttons both follow the game state.
 function updateHud() {
   ui.updateHud(game.lotCars().length, game.holder.length, game.holderSize);
+  updateBoosterBar();
 }
 
 // Pointer Events cover mouse, touch and pen with one API.
 function onPointerDown(event) {
   if (!game || game.state !== 'playing' || !event.isPrimary || event.button !== 0) return;
   const rect = canvas.getBoundingClientRect();
-  const cell = renderer.cellAt(event.clientX - rect.left, event.clientY - rect.top);
-  if (!cell) return;
+  const x = event.clientX - rect.left;
+  const y = event.clientY - rect.top;
 
+  // A car in the waiting row (eject booster) goes back into the holder.
+  const waitingIndex = renderer.waitingAt(x, y);
+  if (waitingIndex !== null) {
+    afterMove(game.tapWaiting(waitingIndex));
+    return;
+  }
+
+  const cell = renderer.cellAt(x, y);
+  if (!cell) return;
   // The game state is already updated; the renderer only plays the animation.
   const result = game.tap(cell.col, cell.row);
   if (result.type === 'blocked') {
     renderer.shake(result.carId);
     sfx.blocked();
   }
-  if (result.type !== 'moved') return;
+  if (result.type === 'moved') afterMove(result);
+}
+
+function afterMove(result) {
   sfx.tap();
   renderer.onCarMoved(result);
+  afterAction(result.state);
+}
+
+// After anything that changes the game: HUD, and the end of the level when the rules say so.
+function afterAction(state) {
   updateHud();
   // Give the heart back the moment the rules say "won", before any animation: closing the tab
   // during the final animation must not cost the heart.
-  if (result.state === 'won') {
+  if (state === 'won') {
     giveHeartBack();
     lastReward = rewardWin();
   }
-  if (result.state !== 'playing') showResultWhenIdle(game);
+  if (state !== 'playing') showResultWhenIdle(game);
+}
+
+// ---------- Boosters (rules in src/core/game.js, rule 11) ----------
+
+// A booster button. Uses a free one if the player has any, otherwise buys one with gold.
+// Nothing is spent when the booster cannot act (e.g. no shuffle that can still be won).
+function useBooster(kind) {
+  if (!game || game.state !== 'playing') return;
+  const owned = loadBoosters()[kind];
+  const price = CONFIG.BOOSTERS.PRICES[kind];
+  if (owned === 0 && loadGold() < price) return;
+  if (!runBooster(kind)) return;
+  if (owned > 0) saveBoosters({ ...loadBoosters(), [kind]: owned - 1 });
+  else spendGold(price);
+  afterAction(game.state);
+}
+
+// Returns true when the booster changed the game.
+function runBooster(kind) {
+  if (kind === 'undo') {
+    if (!game.undo()) return false;
+    renderer.resync();
+    sfx.tap();
+    return true;
+  }
+  if (kind === 'eject') {
+    if (!game.eject()) return false;
+    renderer.resync();
+    sfx.tap();
+    return true;
+  }
+  if (kind === 'magnet') {
+    const result = game.magnet();
+    if (!result) return false;
+    renderer.onMagnet(result);
+    sfx.tap();
+    return true;
+  }
+  // shuffle: only keep a color order that the solver can still win from here
+  const winnable = (g) => solveGame(g, { maxStates: CONFIG.BOOSTERS.SHUFFLE_SOLVER_STATES }).solvable === true;
+  if (!game.canShuffle() || !game.shuffle(Math.random, winnable)) {
+    ui.toast('No winnable shuffle found. Nothing was used.');
+    return false;
+  }
+  renderer.resync();
+  sfx.tap();
+  return true;
+}
+
+// What each booster button shows: uses left or price, and whether it can be pressed now.
+function updateBoosterBar() {
+  if (!game) return;
+  const owned = loadBoosters();
+  const gold = loadGold();
+  const usable = {
+    undo: game.canUndo(),
+    shuffle: game.canShuffle(),
+    eject: game.canEject(),
+    magnet: game.canMagnet(),
+  };
+  const info = {};
+  for (const kind of CONFIG.BOOSTERS.KINDS) {
+    const price = CONFIG.BOOSTERS.PRICES[kind];
+    info[kind] = { count: owned[kind], price, usable: usable[kind], affordable: gold >= price };
+  }
+  ui.updateBoosters(info);
 }
 
 // The rules decide win/lose at once; the panel waits until the cars stop moving.
@@ -214,6 +301,7 @@ function rewardWin() {
 function setGold(amount) {
   saveGold(amount);
   ui.setGold(amount);
+  updateBoosterBar(); // a booster may become affordable, or stop being affordable
 }
 
 // Returns false (and spends nothing) when the player cannot afford it.

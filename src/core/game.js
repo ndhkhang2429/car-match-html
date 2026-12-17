@@ -1,8 +1,10 @@
-// Game rules: tap a car, move it to the holder, clear matches, win/lose.
-// Pure: no DOM, no timing. tap() changes the state instantly and returns an event
-// that describes what happened; the renderer animates that event later.
+// Game rules: tap a car, move it to the holder, clear matches, win/lose, boosters.
+// Pure: no DOM, no timing. Every action changes the state instantly and returns a result
+// that describes what happened; the renderer animates that result later.
 import { CONFIG } from '../config.js';
 import { Board } from './board.js';
+
+const MATCH = CONFIG.MATCH_COUNT;
 
 export class Game {
   /** @param level  a normalized level from parseLevel() */
@@ -10,9 +12,11 @@ export class Game {
     this.board = new Board(level);
     this.holderSize = level.holderSize;
     // Own copies, so playing never changes the parsed level (a restart can reuse it).
-    // location: 'lot' -> 'holder' -> 'cleared'
+    // location: 'lot' -> 'holder' -> 'cleared', and 'holder' <-> 'waiting' with the eject booster
     this.cars = level.cars.map((car) => ({ ...car, location: 'lot' }));
     this.holder = []; // cars in the holder, left to right
+    this.waiting = []; // cars pushed out of the holder by the eject booster, left to right
+    this.history = []; // snapshots taken before each car move, for the undo booster
     this.state = 'playing'; // 'playing' | 'won' | 'lost'
     this.loseReason = null; // null | 'holderFull' | 'noMoves'
     this.extraSlotsUsed = false; // addHolderSlots() works once per game
@@ -32,14 +36,31 @@ export class Game {
     const path = this.board.findExitPath(col, row);
     if (path === null) return this.makeEvent('blocked', { carId });
 
+    this.saveHistory();
     const car = this.cars[carId];
     this.board.removeCar(col, row);
+    return this.parkInHolder(car, { path });
+  }
+
+  // Player taps a car in the waiting row: it goes back into the holder (no path needed).
+  tapWaiting(index) {
+    if (this.state !== 'playing') return this.makeEvent('ignored');
+    const car = this.waiting[index];
+    if (!car) return this.makeEvent('empty');
+
+    this.saveHistory();
+    this.waiting.splice(index, 1);
+    return this.parkInHolder(car, { fromWaiting: index });
+  }
+
+  // Shared end of a car move: into the holder, clear a triple, reveal hidden cars, win/lose.
+  parkInHolder(car, fields) {
     car.location = 'holder';
     const slot = this.insertIntoHolder(car);
     const matched = this.clearMatch(car.color);
     const revealed = this.revealHiddenCars();
     this.updateState();
-    return this.makeEvent('moved', { carId, path, slot, matched, revealed });
+    return this.makeEvent('moved', { carId: car.id, slot, matched, revealed, ...fields });
   }
 
   // Rule 3: right after the last car of the same color, else at the end. Returns the slot index.
@@ -58,7 +79,7 @@ export class Game {
   // Rule 4: MATCH_COUNT cars of one color clear. Returns { color, carIds } or null.
   clearMatch(color) {
     const sameColor = this.holder.filter((car) => car.color === color);
-    if (sameColor.length < CONFIG.MATCH_COUNT) return null;
+    if (sameColor.length < MATCH) return null;
     this.holder = this.holder.filter((car) => car.color !== color);
     for (const car of sameColor) car.location = 'cleared';
     return { color, carIds: sameColor.map((car) => car.id) };
@@ -77,14 +98,13 @@ export class Game {
     return revealed;
   }
 
-  // Rules 5 and 6.
+  // Rules 5 and 6 (cars in the waiting row still count: they can always be tapped).
   updateState() {
-    const lotCars = this.lotCars();
-    if (lotCars.length === 0 && this.holder.length === 0) {
+    if (this.lotCars().length === 0 && this.holder.length === 0 && this.waiting.length === 0) {
       this.state = 'won';
     } else if (this.holder.length >= this.holderSize) {
       this.lose('holderFull');
-    } else if (this.board.movableCarIds().length === 0) {
+    } else if (this.board.movableCarIds().length === 0 && this.waiting.length === 0) {
       this.lose('noMoves');
     }
   }
@@ -111,6 +131,133 @@ export class Game {
     return true;
   }
 
+  // ---------- Boosters (rule 11). Each returns false/null and changes nothing when not allowed. ----------
+
+  // Undo: back to the moment before the last car move. Several undos in a row are allowed.
+  // A hidden car that was revealed stays revealed: the player has already seen its color.
+  canUndo() {
+    return this.state === 'playing' && this.history.length > 0;
+  }
+
+  undo() {
+    if (!this.canUndo()) return false;
+    const snap = this.history.pop();
+    this.board.cells = snap.cells;
+    snap.cars.forEach((saved, id) => {
+      this.cars[id].location = saved.location;
+    });
+    this.holder = snap.holder.map((id) => this.cars[id]);
+    this.waiting = snap.waiting.map((id) => this.cars[id]);
+    return true;
+  }
+
+  saveHistory() {
+    this.history.push({
+      cells: this.board.cells.map((row) => [...row]),
+      cars: this.cars.map((car) => ({ location: car.location })),
+      holder: this.holder.map((car) => car.id),
+      waiting: this.waiting.map((car) => car.id),
+    });
+  }
+
+  // The other boosters change the board in ways a car-move undo cannot rewind, so they end
+  // the undo history (undo can never give back something the player paid for).
+  clearHistory() {
+    this.history = [];
+  }
+
+  // Eject: the first `count` cars of the holder move to the waiting row.
+  canEject() {
+    return this.state === 'playing' && this.holder.length > 0;
+  }
+
+  eject(count = CONFIG.BOOSTERS.EJECT_COUNT) {
+    if (!this.canEject()) return null;
+    const ejected = this.holder.splice(0, count);
+    for (const car of ejected) car.location = 'waiting';
+    this.waiting.push(...ejected);
+    this.clearHistory();
+    return { carIds: ejected.map((car) => car.id) };
+  }
+
+  // Magnet: takes the color with the most cars in the holder (first one on a tie) and pulls the
+  // missing cars of that color from the waiting row, then from the lot - even blocked or hidden
+  // ones - so the triple completes and clears.
+  canMagnet() {
+    return this.state === 'playing' && this.holder.length > 0;
+  }
+
+  magnet() {
+    if (!this.canMagnet()) return null;
+    const color = this.mostCommonHolderColor();
+    const need = MATCH - this.holder.filter((car) => car.color === color).length;
+    const sources = [
+      ...this.waiting.filter((car) => car.color === color),
+      ...this.lotCars().filter((car) => car.color === color),
+    ].slice(0, need);
+
+    // Where each car came from, so the renderer can fly it from there.
+    const waitingBefore = this.waiting.length; // waiting-row positions below are counted in this row
+    const pulled = sources.map((car) => ({
+      carId: car.id,
+      from: car.location === 'waiting'
+        ? { waitingIndex: this.waiting.indexOf(car) }
+        : { col: car.col, row: car.row },
+    }));
+    for (const car of sources) {
+      if (car.location === 'waiting') this.waiting.splice(this.waiting.indexOf(car), 1);
+      else this.board.removeCar(car.col, car.row);
+      car.hidden = false;
+      car.location = 'holder';
+      this.insertIntoHolder(car);
+    }
+    const matched = this.clearMatch(color);
+    const revealed = this.revealHiddenCars();
+    this.updateState();
+    this.clearHistory();
+    return { color, pulled, waitingBefore, matched, revealed, state: this.state, loseReason: this.loseReason };
+  }
+
+  mostCommonHolderColor() {
+    let best = null;
+    let bestCount = 0;
+    for (const car of this.holder) {
+      const count = this.holder.filter((other) => other.color === car.color).length;
+      if (count > bestCount) {
+        best = car.color;
+        bestCount = count;
+      }
+    }
+    return best;
+  }
+
+  // Shuffle: the cars in the lot keep their places but swap colors. Only an order that can still
+  // be won is kept: `isWinnable(game)` is asked after each try (main.js passes the solver, so this
+  // file does not depend on it). `random` returns numbers in [0, 1), like Math.random.
+  canShuffle() {
+    return this.state === 'playing' && new Set(this.lotCars().map((car) => car.color)).size > 1;
+  }
+
+  shuffle(random, isWinnable, tries = CONFIG.BOOSTERS.SHUFFLE_TRIES) {
+    if (!this.canShuffle()) return false;
+    const lotCars = this.lotCars();
+    const original = lotCars.map((car) => car.color);
+    for (let attempt = 0; attempt < tries; attempt++) {
+      const colors = [...original];
+      for (let i = colors.length - 1; i > 0; i--) { // Fisher-Yates shuffle
+        const j = Math.floor(random() * (i + 1));
+        [colors[i], colors[j]] = [colors[j], colors[i]];
+      }
+      lotCars.forEach((car, i) => { car.color = colors[i]; });
+      if (isWinnable(this)) {
+        this.clearHistory();
+        return true;
+      }
+    }
+    lotCars.forEach((car, i) => { car.color = original[i]; }); // nothing worked: put colors back
+    return false;
+  }
+
   lotCars() {
     return this.cars.filter((car) => car.location === 'lot');
   }
@@ -121,6 +268,7 @@ export class Game {
       type,
       carId: null,
       path: null,
+      fromWaiting: null,
       slot: null,
       matched: null,
       revealed: [],
