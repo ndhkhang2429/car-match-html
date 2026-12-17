@@ -302,9 +302,7 @@ export class Renderer {
     const dt = this.lastFrame ? (now - this.lastFrame) / 1000 : 0; // seconds, like Time.deltaTime
     this.lastFrame = now;
 
-    const ctx = this.ctx;
-    ctx.fillStyle = CONFIG.BACKGROUND_COLOR;
-    ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
+    this.drawBackground();
     if (!this.game || !this.layout) return;
 
     this.updateHolderView(now, dt);
@@ -466,16 +464,42 @@ export class Renderer {
 
   // ---------- Drawing ----------
 
+  // Dark navy floor with a faint grid and an orange glow at the top, like the menu screens.
+  drawBackground() {
+    const ctx = this.ctx;
+    const width = this.viewWidth;
+    const height = this.viewHeight;
+    ctx.fillStyle = CONFIG.BACKGROUND_COLOR;
+    ctx.fillRect(0, 0, width, height);
+
+    const glow = ctx.createRadialGradient(width / 2, 0, 0, width / 2, 0, Math.max(width, height) * 0.7);
+    glow.addColorStop(0, CONFIG.BACKGROUND_GLOW);
+    glow.addColorStop(1, 'transparent');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, width, height);
+
+    const step = CONFIG.BACKGROUND_GRID_SIZE;
+    ctx.fillStyle = CONFIG.BACKGROUND_GRID;
+    for (let x = 0; x < width; x += step) ctx.fillRect(x, 0, 1, height);
+    for (let y = 0; y < height; y += step) ctx.fillRect(0, y, width, 1);
+  }
+
   drawRoads() {
     const ctx = this.ctx;
     const { road } = this.layout;
     const half = LAYOUT.ROAD_WIDTH / 2;
 
-    ctx.fillStyle = COLORS.ROAD;
-    ctx.fillRect(0, road.top - half, this.viewWidth, LAYOUT.ROAD_WIDTH); // main road
-    ctx.fillRect(road.left - half, road.top, LAYOUT.ROAD_WIDTH, road.bottom - road.top + half);
-    ctx.fillRect(road.right - half, road.top, LAYOUT.ROAD_WIDTH, road.bottom - road.top + half);
-    ctx.fillRect(road.left - half, road.bottom - half, road.right - road.left + LAYOUT.ROAD_WIDTH, LAYOUT.ROAD_WIDTH);
+    // Curb first (a little wider), then the road on top: the curb shows as a light edge.
+    const curb = CONFIG.ROAD_EDGE_WIDTH;
+    for (const [color, grow] of [[COLORS.ROAD_EDGE, curb], [COLORS.ROAD, 0]]) {
+      const w = LAYOUT.ROAD_WIDTH + 2 * grow;
+      const h = half + grow;
+      ctx.fillStyle = color;
+      ctx.fillRect(0, road.top - h, this.viewWidth, w); // main road
+      ctx.fillRect(road.left - h, road.top, w, road.bottom - road.top + h);
+      ctx.fillRect(road.right - h, road.top, w, road.bottom - road.top + h);
+      ctx.fillRect(road.left - h, road.bottom - h, road.right - road.left + w, w);
+    }
 
     ctx.strokeStyle = COLORS.ROAD_LINE;
     ctx.lineWidth = CONFIG.ROAD_LINE_WIDTH;
@@ -502,6 +526,11 @@ export class Renderer {
     // Closed fence around the lot, with a road-colored gap at every exit gate.
     ctx.fillStyle = COLORS.FENCE;
     ctx.fillRect(lotX - band, lotY - band, lotWidth + 2 * band, lotHeight + 2 * band);
+
+    // Yellow line along the inside of the fence (broken at the gates, which are drawn over it).
+    ctx.strokeStyle = COLORS.FENCE_LINE;
+    ctx.lineWidth = CONFIG.FENCE_LINE_WIDTH;
+    ctx.strokeRect(lotX - band / 2, lotY - band / 2, lotWidth + band, lotHeight + band);
     ctx.fillStyle = COLORS.ROAD;
     for (const exit of board.exits) {
       const x = lotX + exit.col * cell;
@@ -516,12 +545,18 @@ export class Renderer {
     ctx.fillRect(lotX, lotY, lotWidth, lotHeight);
 
     const tileInset = cell * CAR.TILE_INSET;
+    const tile = cell - 2 * tileInset;
     for (let row = 0; row < board.height; row++) {
       for (let col = 0; col < board.width; col++) {
-        const x = lotX + col * cell;
-        const y = lotY + row * cell;
-        ctx.fillStyle = board.cells[row][col] === WALL ? COLORS.WALL : COLORS.CELL;
-        ctx.fillRect(x + tileInset, y + tileInset, cell - 2 * tileInset, cell - 2 * tileInset);
+        const x = lotX + col * cell + tileInset;
+        const y = lotY + row * cell + tileInset;
+        if (board.cells[row][col] === WALL) {
+          // Raised block: a light top edge, then the dark block over most of it.
+          this.fillRoundRect(x, y, tile, tile, tile * 0.15, COLORS.WALL_EDGE);
+          this.fillRoundRect(x, y + tile * CAR.WALL_EDGE, tile, tile * (1 - CAR.WALL_EDGE), tile * 0.15, COLORS.WALL);
+        } else {
+          this.fillRoundRect(x, y, tile, tile, tile * 0.12, (row + col) % 2 === 0 ? COLORS.CELL : COLORS.CELL_ALT);
+        }
       }
     }
 
@@ -545,7 +580,9 @@ export class Renderer {
     const x = lotX + tunnel.col * cell + inset;
     const y = lotY + tunnel.row * cell + inset;
     const size = cell - 2 * inset;
-    this.fillRoundRect(x, y, size, size, size * CAR.CORNER_RADIUS, COLORS.TUNNEL);
+    this.fillRoundRect(x, y + size * CAR.SHADOW_DROP, size, size, size * CAR.CORNER_RADIUS, COLORS.CAR_SHADOW);
+    this.fillRoundRect(x, y, size, size, size * CAR.CORNER_RADIUS, COLORS.TUNNEL_ROOF);
+    this.fillRoundRect(x, y + size * CAR.WALL_EDGE, size, size * (1 - CAR.WALL_EDGE), size * CAR.CORNER_RADIUS, COLORS.TUNNEL);
 
     // Opening: a dark strip along the side that faces tunnel.dir.
     const depth = size * TUNNEL.MOUTH;
@@ -584,8 +621,16 @@ export class Renderer {
 
   drawHolder(now) {
     const { slot, holderY } = this.layout;
+    const ctx = this.ctx;
+    ctx.strokeStyle = COLORS.SLOT_LINE;
+    ctx.lineWidth = CONFIG.SLOT_LINE_WIDTH;
     for (let i = 0; i < this.game.holderSize; i++) {
-      this.fillRoundRect(this.slotX(i), holderY, slot, slot, slot * CAR.CORNER_RADIUS, COLORS.SLOT);
+      // A parking bay: dark floor with a painted outline.
+      const x = this.slotX(i);
+      this.fillRoundRect(x, holderY, slot, slot, slot * CAR.CORNER_RADIUS, COLORS.SLOT);
+      ctx.beginPath();
+      ctx.roundRect(x + 1, holderY + 1, slot - 2, slot - 2, slot * CAR.CORNER_RADIUS);
+      ctx.stroke();
     }
     for (const entry of this.holderView) {
       if (entry.flight) continue; // drawn by drawDrivingCars()
@@ -631,21 +676,36 @@ export class Renderer {
     return wave * SHAKE.AMPLITUDE * this.layout.cell * (1 - progress);
   }
 
-  // A car fills the square (x, y, size) minus a small inset. Hidden cars are gray with "?".
+  // A car seen from above, filling the square (x, y, size) minus a small inset:
+  // shadow, outlined body, windshield, roof shine, then the color symbol. Hidden cars are gray with "?".
   drawCar(car, x, y, size) {
     if (size <= 0) return;
     const inset = size * CAR.INSET;
-    const carSize = size - 2 * inset;
+    const s = size - 2 * inset; // car size
+    const left = x + inset;
+    const top = y + inset;
+    const radius = s * CAR.CORNER_RADIUS;
     const entry = this.palette[car.color];
     const fill = car.hidden ? COLORS.HIDDEN_CAR : entry.fill;
-    this.fillRoundRect(x + inset, y + inset, carSize, carSize, carSize * CAR.CORNER_RADIUS, fill);
-
     const ctx = this.ctx;
+
+    this.fillRoundRect(left, top + s * CAR.SHADOW_DROP, s, s, radius, COLORS.CAR_SHADOW);
+    this.fillRoundRect(left, top, s, s, radius, fill);
+    ctx.strokeStyle = COLORS.CAR_OUTLINE;
+    ctx.lineWidth = s * CAR.OUTLINE;
+    ctx.beginPath();
+    ctx.roundRect(left + ctx.lineWidth / 2, top + ctx.lineWidth / 2, s - ctx.lineWidth, s - ctx.lineWidth, radius);
+    ctx.stroke();
+
+    const side = s * CAR.GLASS_SIDE;
+    this.fillRoundRect(left + side, top + s * CAR.GLASS_TOP, s - 2 * side, s * CAR.GLASS_HEIGHT, s * 0.06, COLORS.CAR_GLASS);
+    this.fillRoundRect(left + side, top + s * (CAR.GLASS_TOP + CAR.GLASS_HEIGHT + 0.06), s - 2 * side, s * 0.08, s * 0.04, COLORS.CAR_SHINE);
+
     ctx.fillStyle = car.hidden ? COLORS.HIDDEN_TEXT : COLORS.SYMBOL;
-    ctx.font = `bold ${Math.round(carSize * CAR.SYMBOL_SIZE)}px system-ui, sans-serif`;
+    ctx.font = `bold ${Math.round(s * CAR.SYMBOL_SIZE * 0.85)}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(car.hidden ? '?' : entry.symbol, x + size / 2, y + size / 2);
+    ctx.fillText(car.hidden ? '?' : entry.symbol, left + s / 2, top + s * CAR.SYMBOL_Y + s * 0.05);
   }
 
   fillRoundRect(x, y, width, height, radius, color) {

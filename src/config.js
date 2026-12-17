@@ -7,7 +7,10 @@ export const CONFIG = {
   DEFAULT_HOLDER_SIZE: 7, // used when a level has no "holderSize"
 
   // Canvas
-  BACKGROUND_COLOR: '#2b2b2b',
+  BACKGROUND_COLOR: '#111827', // dark navy, same as the menu screens
+  BACKGROUND_GLOW: 'rgba(245, 158, 11, 0.14)', // soft orange light at the top of the screen
+  BACKGROUND_GRID: 'rgba(255, 255, 255, 0.04)', // faint garage-floor grid lines
+  BACKGROUND_GRID_SIZE: 32,
   MAX_PIXEL_RATIO: 3, // cap devicePixelRatio so huge phone screens stay fast
 
   // Layout, in CSS pixels. Top to bottom: holder, main road, lot (with a ring road around it).
@@ -25,16 +28,26 @@ export const CONFIG = {
   },
 
   COLORS: {
-    LOT: '#3a3f47',
-    CELL: '#454b55',
-    WALL: '#1c1f24',
-    FENCE: '#1c1f24',
-    ROAD: '#55595f',
-    ROAD_LINE: '#d8d8d8',
-    SLOT: '#3a3f47',
-    HIDDEN_CAR: '#7f8c8d',
+    LOT: '#1e293b',
+    CELL: '#4b5a70', // floor tiles alternate between CELL and CELL_ALT (checkerboard)
+    CELL_ALT: '#435166',
+    WALL: '#0f172a',
+    WALL_EDGE: '#2a3547', // lighter top edge so walls look raised
+    FENCE: '#0f172a',
+    FENCE_LINE: '#facc15', // yellow line along the fence
+    ROAD: '#374151',
+    ROAD_EDGE: '#4b5563', // curb on both sides of the roads
+    ROAD_LINE: '#facc15',
+    SLOT: '#1e293b',
+    SLOT_LINE: 'rgba(248, 250, 252, 0.35)', // painted parking-bay outline
+    HIDDEN_CAR: '#64748b',
     SYMBOL: 'rgba(0, 0, 0, 0.45)',
     HIDDEN_TEXT: '#ffffff',
+    CAR_SHADOW: 'rgba(0, 0, 0, 0.4)',
+    CAR_OUTLINE: 'rgba(0, 0, 0, 0.35)',
+    CAR_GLASS: 'rgba(219, 234, 254, 0.75)', // windshield
+    CAR_SHINE: 'rgba(255, 255, 255, 0.25)', // highlight on the roof
+    TUNNEL_ROOF: '#d4a373',
     TUNNEL: '#b5835a', // brown: must not look like any car color
     TUNNEL_MOUTH: '#2b1d12',
     TUNNEL_TEXT: '#ffffff',
@@ -46,6 +59,13 @@ export const CONFIG = {
     CORNER_RADIUS: 0.22,
     SYMBOL_SIZE: 0.5,
     TILE_INSET: 0.04, // gap between floor tiles
+    SHADOW_DROP: 0.07, // shadow under the car, moved down by this fraction
+    OUTLINE: 0.05, // outline width
+    GLASS_TOP: 0.12, // windshield: top edge, height, side margin
+    GLASS_HEIGHT: 0.2,
+    GLASS_SIDE: 0.18,
+    SYMBOL_Y: 0.6, // symbol center, measured from the top of the car (below the windshield)
+    WALL_EDGE: 0.12, // raised top edge of a wall block
   },
   // Tunnels (rule 12), as fractions of the cell size.
   TUNNEL: {
@@ -55,6 +75,9 @@ export const CONFIG = {
   },
   ROAD_DASH: [10, 8], // dashed center line: dash length, gap length
   ROAD_LINE_WIDTH: 2,
+  ROAD_EDGE_WIDTH: 3,
+  SLOT_LINE_WIDTH: 2,
+  FENCE_LINE_WIDTH: 2,
 
   // Solver search budget (states), so a huge level cannot hang npm run check.
   SOLVER_MAX_STATES: 2_000_000,
